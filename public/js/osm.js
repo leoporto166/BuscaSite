@@ -94,9 +94,55 @@ async function overpass(query, fetchFn) {
   }
 }
 
-export async function searchOsm({ niche, city, fetchFn = fetch }) {
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Plano B: quando todos os servidores Overpass falham, busca direto no Nominatim
+// (ex.: "clothes shop in Campinas, Goiânia"). Menos completo, mas funciona com o Overpass fora do ar.
+// Respeita o limite do Nominatim (1 requisição/segundo) com `pause` entre as buscas.
+async function nominatimFallback({ niche, city, place, fetchFn, pause }) {
+  const [south, west, north, east] = place.bbox;
+  const out = [];
+  for (const [k, v] of NICHES[niche].osm) {
+    const term = k === 'shop' ? `${v.replace(/_/g, ' ')} shop` : v.replace(/_/g, ' ');
+    const url = `${NOMINATIM}?${new URLSearchParams({
+      q: `${term} in ${city}`, format: 'jsonv2', limit: '40', addressdetails: '1', extratags: '1',
+      viewbox: `${west},${north},${east},${south}`, bounded: '1', countrycodes: 'br',
+    })}`;
+    const res = await fetchFn(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
+    if (!res.ok) throw new Error(`Nominatim respondeu ${res.status}`);
+    for (const r of await res.json()) {
+      const x = r.extratags || {};
+      if (x.website || x['contact:website']) continue; // já tem site: não é lead
+      const a = r.address || {};
+      out.push({
+        type: r.osm_type, id: r.osm_id,
+        tags: {
+          name: r.name,
+          phone: x.phone || x['contact:phone'],
+          'contact:instagram': x['contact:instagram'] || x.instagram,
+          'addr:street': a.road, 'addr:housenumber': a.house_number,
+          'addr:suburb': a.suburb || a.neighbourhood, 'addr:city': a.city || a.town || a.village,
+        },
+      });
+    }
+    if (pause) await sleep(pause);
+  }
+  const seen = new Set();
+  return out.filter((e) => !seen.has(`${e.type}/${e.id}`) && seen.add(`${e.type}/${e.id}`));
+}
+
+export async function searchOsm({ niche, city, fetchFn = fetch, pause = 1100 }) {
   const place = await geocode(city, fetchFn);
   if (!place) throw new Error(`Não encontrei "${city}" no OpenStreetMap. Confira a grafia e use "Cidade, Estado".`);
-  const data = await overpass(buildQuery(niche, place), fetchFn);
-  return normalize(data.elements || [], niche, city);
+  let elements;
+  try {
+    elements = (await overpass(buildQuery(niche, place), fetchFn)).elements || [];
+  } catch (overpassErr) {
+    try {
+      elements = await nominatimFallback({ niche, city, place, fetchFn, pause });
+    } catch {
+      throw overpassErr; // plano B também falhou: mostra a mensagem original
+    }
+  }
+  return normalize(elements, niche, city);
 }
