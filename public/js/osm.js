@@ -1,4 +1,4 @@
-import { NICHES, computeScore, isClosed, isChain, repeatedNames, nameKey } from './lib.js';
+import { NICHES, computeScore } from './lib.js';
 
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 // Servidores públicos do Overpass: se um estiver lento/ocupado, tenta o próximo.
@@ -45,9 +45,8 @@ const clip = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n)
 
 export function normalize(elements, nicheKey, city) {
   const label = NICHES[nicheKey].label;
-  const repeated = repeatedNames(elements);
   return elements
-    .filter((e) => e.tags?.name && !isClosed(e.tags) && !isChain(e.tags) && !repeated.has(nameKey(e.tags.name)))
+    .filter((e) => e.tags?.name)
     .map((e) => {
       const t = e.tags;
       const phone = clip(t.phone || t['contact:phone'], 30);

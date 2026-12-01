@@ -71,8 +71,26 @@ test('Overpass: remark de timeout no servidor é ignorado se outro responde', as
 });
 
 test('Todos os servidores falham: mensagem clara em português', async () => {
-  const fetchFn = async (url) => { if (String(url).includes('nominatim')) return geo; return { ok: false, status: 502 }; };
-  await assert.rejects(searchOsm({ niche: 'padaria', city: 'Goiânia', fetchFn }), /sobrecarregados.*área menor/);
+  const fetchFn = async (url) => { if (String(url).includes('limit=1&')) return geo; return { ok: false, status: 502 }; };
+  await assert.rejects(searchOsm({ niche: 'padaria', city: 'Goiânia', fetchFn, pause: 0 }), /sobrecarregados.*área menor/);
   const slowGeo = async () => { throw timeoutErr(); };
   await assert.rejects(searchOsm({ niche: 'padaria', city: 'Goiânia', fetchFn: slowGeo }), /Nominatim\) demorou demais/);
+});
+
+test('Overpass fora do ar: usa o Nominatim e descarta quem já tem site', async () => {
+  const urls = [];
+  const fetchFn = async (url) => {
+    const u = String(url); urls.push(u);
+    if (u.includes('overpass') || u.includes('mail.ru')) return { ok: false, status: 502 };
+    if (u.includes('limit=1&')) return geo;
+    return { ok: true, status: 200, json: async () => [
+      { osm_type: 'node', osm_id: 1, name: 'Loja Sem Site', extratags: { phone: '+55 62 99999-0000' }, address: { road: 'Rua 9', suburb: 'Setor Campinas' } },
+      { osm_type: 'node', osm_id: 2, name: 'Loja Com Site', extratags: { website: 'https://x.com.br' }, address: {} },
+    ] };
+  };
+  const leads = await searchOsm({ niche: 'roupas', city: 'Campinas, Goiânia', fetchFn, pause: 0 });
+  assert.equal(leads.length, 1);
+  assert.equal(leads[0].name, 'Loja Sem Site');
+  assert.equal(leads[0].source_id, 'node/1');
+  assert.ok(urls.some((u) => /q=clothes\+shop\+in\+Campinas/.test(u)));
 });
