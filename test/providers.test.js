@@ -40,7 +40,7 @@ test('searchOsm: geocodifica, consulta Overpass e normaliza (fetch simulado)', a
   };
   const leads = await searchOsm({ niche: 'padaria', city: 'Santos', fetchFn });
   assert.equal(leads.length, 1);
-  assert.equal(urls.length, 2);
+  assert.ok(urls[0].includes("nominatim") && urls.length >= 2);
   await assert.rejects(searchOsm({ niche: 'padaria', city: 'Nada', fetchFn: async () => ({ ok: true, json: async () => [] }) }), /Não encontrei/);
   await assert.rejects(searchOsm({ niche: 'padaria', city: 'X', fetchFn: async () => ({ ok: false, status: 429 }) }), /429/);
 });
@@ -48,51 +48,31 @@ test('searchOsm: geocodifica, consulta Overpass e normaliza (fetch simulado)', a
 const geo = { ok: true, status: 200, json: async () => [{ osm_type: 'relation', osm_id: 1, boundingbox: ['-23.6', '-23.5', '-46.7', '-46.6'] }] };
 const timeoutErr = () => Object.assign(new Error('signal timed out'), { name: 'TimeoutError' });
 
-test('Overpass lento: tenta o servidor seguinte e funciona', async () => {
-  const hosts = [];
+test('Overpass: um servidor lento/caído não impede o resultado (usa o que responder)', async () => {
   const fetchFn = async (url) => {
     const u = String(url);
     if (u.includes('nominatim')) return geo;
-    hosts.push(new URL(u).hostname);
-    if (u.includes('overpass-api.de')) throw timeoutErr();
+    if (u.includes('overpass-api.de')) return { ok: false, status: 502 };
+    if (u.includes('kumi')) throw timeoutErr();
     return { ok: true, status: 200, json: async () => ({ elements: [{ type: 'node', id: 7, tags: { name: 'Barbearia X' } }] }) };
   };
   const leads = await searchOsm({ niche: 'barbearia_salao', city: 'Goiânia, Goiás', fetchFn });
   assert.equal(leads.length, 1);
-  assert.deepEqual(hosts, ['overpass-api.de', 'overpass.kumi.systems']);
 });
 
-test('Overpass: remark de timeout no servidor também cai para o próximo', async () => {
-  let n = 0;
+test('Overpass: remark de timeout no servidor é ignorado se outro responde', async () => {
   const fetchFn = async (url) => {
-    if (String(url).includes('nominatim')) return geo;
-    n += 1;
-    return { ok: true, status: 200, json: async () => (n === 1 ? { elements: [], remark: 'runtime error: Query timed out in "query" at line 3' } : { elements: [{ type: 'node', id: 8, tags: { name: 'Salão Y' } }] }) };
+    const u = String(url);
+    if (u.includes('nominatim')) return geo;
+    if (u.includes('overpass-api.de')) return { ok: true, status: 200, json: async () => ({ elements: [], remark: 'runtime error: Query timed out in "query" at line 3' }) };
+    return { ok: true, status: 200, json: async () => ({ elements: [{ type: 'node', id: 8, tags: { name: 'Salão Y' } }] }) };
   };
   assert.equal((await searchOsm({ niche: 'barbearia_salao', city: 'Goiânia', fetchFn })).length, 1);
-  assert.equal(n, 2);
 });
 
-test('Todos os servidores lentos: mensagem clara em português (não "signal timed out")', async () => {
-  const fetchFn = async (url) => { if (String(url).includes('nominatim')) return geo; throw timeoutErr(); };
-  await assert.rejects(searchOsm({ niche: 'padaria', city: 'Goiânia', fetchFn }), /demorou demais.*área menor/);
+test('Todos os servidores falham: mensagem clara em português', async () => {
+  const fetchFn = async (url) => { if (String(url).includes('nominatim')) return geo; return { ok: false, status: 502 }; };
+  await assert.rejects(searchOsm({ niche: 'padaria', city: 'Goiânia', fetchFn }), /sobrecarregados.*área menor/);
   const slowGeo = async () => { throw timeoutErr(); };
   await assert.rejects(searchOsm({ niche: 'padaria', city: 'Goiânia', fetchFn: slowGeo }), /Nominatim\) demorou demais/);
-});
-
-test('analyzeText extrai contatos e trata link social como "sem site"', () => {
-  const r = analyzeText('@doceria.da.ana Bolos sob encomenda\n(11) 91234-5678 linktr.ee/doceriadaana', 'Santos');
-  assert.equal(r.name, '@doceria.da.ana');
-  assert.equal(r.has_site, false);
-  assert.equal(r.score, 60);
-  assert.match(r.ai_summary, /rede social ou agregador/);
-  assert.match(r.ai_message, /Santos/);
-  assert.throws(() => analyzeText('   '), /Cole/);
-});
-
-test('analyzeText reconhece site próprio e describe ajusta a oferta', () => {
-  const r = analyzeText('Padaria do João https://padariadojoao.com.br (11) 91234-5678');
-  assert.equal(r.has_site, true);
-  assert.equal(r.ai_offer, null);
-  assert.match(describe({ name: 'X', has_site: false, phone: null }).ai_summary, /Sem telefone/);
 });

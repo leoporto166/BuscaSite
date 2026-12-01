@@ -6,8 +6,9 @@ const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
 ];
-const OVERPASS_TIMEOUT_MS = 35000;
+const OVERPASS_TIMEOUT_MS = 40000;
 
 const isTimeout = (e) => e?.name === 'TimeoutError' || e?.name === 'AbortError';
 
@@ -61,26 +62,36 @@ export function normalize(elements, nicheKey, city) {
     });
 }
 
+// Consulta todos os servidores ao mesmo tempo e usa o primeiro que responder bem
+// (os públicos ficam sobrecarregados com frequência), cancelando os demais.
 async function overpass(query, fetchFn) {
-  let last;
-  for (const url of OVERPASS_ENDPOINTS) {
-    try {
-      const res = await fetchFn(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ data: query }).toString(),
-        signal: AbortSignal.timeout(OVERPASS_TIMEOUT_MS),
-      });
-      if (!res.ok) { last = new Error(`Overpass respondeu ${res.status}`); continue; }
-      const data = await res.json();
-      // Overpass devolve 200 com "remark" quando estoura o tempo/memória no servidor.
-      if (/timed out|out of memory/i.test(data.remark || '') && !(data.elements || []).length) { last = new Error('timeout no servidor'); continue; }
-      return data;
-    } catch (e) { last = e; }
+  const ctrl = new AbortController();
+  const signal = AbortSignal.any([ctrl.signal, AbortSignal.timeout(OVERPASS_TIMEOUT_MS)]);
+  const one = async (url) => {
+    const res = await fetchFn(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ data: query }).toString(),
+      signal,
+    });
+    if (!res.ok) throw new Error(`Overpass respondeu ${res.status}`);
+    const data = await res.json();
+    // Overpass devolve 200 com "remark" quando estoura o tempo/memória no servidor.
+    if (/timed out|out of memory/i.test(data.remark || '') && !(data.elements || []).length) throw new Error('timeout no servidor');
+    return data;
+  };
+  try {
+    const data = await Promise.any(OVERPASS_ENDPOINTS.map(one));
+    ctrl.abort();
+    return data;
+  } catch (agg) {
+    ctrl.abort();
+    const errs = agg.errors || [agg];
+    const slow = errs.some((e) => isTimeout(e) || /timeout|respondeu 5\d\d/i.test(e?.message || ''));
+    throw new Error(slow
+      ? 'Os servidores públicos do OpenStreetMap estão sobrecarregados agora. Tente de novo em alguns minutos ou use uma área menor (ex.: "Setor Bueno, Goiânia").'
+      : `Não consegui consultar o OpenStreetMap (${errs[0]?.message || 'erro desconhecido'}). Tente de novo em instantes.`);
   }
-  throw new Error(isTimeout(last) || /timeout/i.test(last?.message || '')
-    ? 'O OpenStreetMap demorou demais para responder. Tente uma área menor (ex.: "Setor Bueno, Goiânia") ou tente de novo em alguns minutos.'
-    : `Não consegui consultar o OpenStreetMap (${last?.message || 'erro desconhecido'}). Tente de novo em instantes.`);
 }
 
 export async function searchOsm({ niche, city, fetchFn = fetch }) {
