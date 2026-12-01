@@ -5,14 +5,26 @@ export const STATUSES = ['novo', 'contatado', 'respondeu', 'fechado', 'descartad
 // Nichos: tags do OpenStreetMap.
 export const NICHES = {
   restaurante: { label: 'Restaurante / lanchonete', osm: [['amenity', 'restaurant'], ['amenity', 'fast_food']] },
-  roupas: { label: 'Loja de roupas', osm: [['shop', 'clothes']] },
+  cafe_bar: { label: 'Café / bar / sorveteria', osm: [['amenity', 'cafe'], ['amenity', 'bar'], ['amenity', 'pub'], ['amenity', 'ice_cream']] },
+  roupas: { label: 'Loja de roupas', osm: [['shop', 'clothes'], ['shop', 'boutique'], ['shop', 'fashion']] },
+  calcados: { label: 'Calçados / bolsas / joias', osm: [['shop', 'shoes'], ['shop', 'bag'], ['shop', 'jewelry']] },
   barbearia_salao: { label: 'Barbearia / salão', osm: [['shop', 'hairdresser'], ['shop', 'beauty']] },
+  estetica: { label: 'Estética / massagem / tatuagem', osm: [['shop', 'massage'], ['shop', 'tattoo'], ['shop', 'cosmetics']] },
   mercado: { label: 'Mercado / mercearia', osm: [['shop', 'supermarket'], ['shop', 'convenience']] },
-  padaria: { label: 'Padaria', osm: [['shop', 'bakery']] },
+  acougue: { label: 'Açougue / hortifrúti', osm: [['shop', 'butcher'], ['shop', 'greengrocer']] },
+  padaria: { label: 'Padaria / confeitaria', osm: [['shop', 'bakery'], ['shop', 'pastry']] },
   farmacia: { label: 'Farmácia', osm: [['amenity', 'pharmacy']] },
+  saude: { label: 'Clínica / dentista', osm: [['amenity', 'dentist'], ['amenity', 'clinic'], ['amenity', 'doctors']] },
   academia: { label: 'Academia', osm: [['leisure', 'fitness_centre']] },
-  pet: { label: 'Pet shop', osm: [['shop', 'pet']] },
+  pet: { label: 'Pet shop / veterinário', osm: [['shop', 'pet'], ['amenity', 'veterinary']] },
   oficina: { label: 'Oficina mecânica', osm: [['shop', 'car_repair']] },
+  eletronicos: { label: 'Eletrônicos / celulares', osm: [['shop', 'electronics'], ['shop', 'mobile_phone'], ['shop', 'computer']] },
+  construcao: { label: 'Material de construção', osm: [['shop', 'hardware'], ['shop', 'doityourself']] },
+  floricultura: { label: 'Floricultura / presentes', osm: [['shop', 'florist'], ['shop', 'gift']] },
+  escola: { label: 'Escola de cursos / idiomas', osm: [['amenity', 'language_school'], ['amenity', 'driving_school'], ['amenity', 'music_school']] },
+  imobiliaria: { label: 'Imobiliária', osm: [['office', 'estate_agent']] },
+  escritorio: { label: 'Advocacia / contabilidade', osm: [['office', 'lawyer'], ['office', 'accountant']] },
+  hotel: { label: 'Hotel / pousada', osm: [['tourism', 'hotel'], ['tourism', 'guest_house'], ['tourism', 'hostel']] },
 };
 
 const SOCIAL_HOSTS = [
@@ -135,4 +147,52 @@ export function checkLinks(l) {
   const q = (t) => `https://www.google.com/search?q=${encodeURIComponent(t)}`;
   const base = [l.name, l.city].filter(Boolean).join(' ');
   return { google: q(`"${l.name}" ${l.city || ''} site`.trim()), instagram: q(`site:instagram.com ${base}`) };
+}
+
+// Detecta cadastros do OpenStreetMap que indicam negócio fechado/abandonado.
+const CLOSED_PREFIXES = ['disused:', 'abandoned:', 'was:', 'removed:', 'demolished:', 'closed:'];
+const CLOSED_NAME = /\b(fechad[oa]s?|encerrad[oa]s?|desativad[oa]s?|extint[oa]s?|closed)\b/i;
+
+export function isClosed(tags = {}, today = new Date()) {
+  if (String(tags.opening_hours || '').trim().toLowerCase() === 'off') return true;
+  for (const k of ['disused', 'abandoned', 'closed', 'demolished', 'removed']) if (/^(yes|true|1)$/i.test(tags[k] || '')) return true;
+  if (/^(closed|disused|abandoned|permanently[ _]closed|out[ _]of[ _]business)$/i.test(tags.operational_status || tags.status || tags['business:status'] || '')) return true;
+  if (Object.keys(tags).some((k) => CLOSED_PREFIXES.some((p) => k.startsWith(p)))) return true;
+  if (CLOSED_NAME.test(tags.name || '')) return true;
+  const end = String(tags.end_date || '').match(/^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/);
+  if (end) {
+    const d = new Date(Number(end[1]), Number(end[2] || 12) - 1, Number(end[3] || 28));
+    if (d <= today) return true;
+  }
+  return false;
+}
+
+// Grandes redes: já têm site, app e marketing; não são clientes para o seu serviço.
+const CHAINS = [
+  'mcdonald', 'burger king', 'burguer king', 'burgerking', 'burking', 'bobs', "bob's", 'subway', 'habibs', 'habibis', "habib's", 'giraffas', 'girafas', 'madero', 'spoleto', 'spolleto',
+  'izu', 'life box', 'lifebox', 'outback', 'coco bambu', 'china in box', 'chinainbox', 'pizza hut', "domino's", 'dominos', 'kfc', 'popeyes', 'wendy',
+  'starbucks', 'cacau show', 'kopenhagen', 'havanna', 'rascal', 'vivenda do camarao', 'camarada camarao', 'applebee', 'texas de brazil', 'fogo de chao', 'montana grill',
+  'divino fogao', 'sushi loko', 'sushiloko', 'gendai', 'jeronimo', 'ragazzo', 'mania de churrasco', 'ben & jerry', 'dunkin', 'burger shack', 'pizza express',
+  'drogasil', 'droga raia', 'raia', 'pacheco', 'pague menos', 'drogaria sao paulo', 'panvel', 'ultrafarma', 'drogal', 'farmacia popular',
+  'carrefour', 'atacadao', 'assai', 'pao de acucar', 'walmart', 'extra', "sam's club", 'makro', 'supermercados bh', 'big bompreco',
+  'renner', 'c&a', 'riachuelo', 'marisa', 'zara', 'hering', 'lojas americanas', 'havaianas', 'arezzo', 'dafiti', 'centauro', 'netshoes', 'pernambucanas', 'colcci', 'vivara', 'lojas cem', 'insinuante',
+  'smart fit', 'smartfit', 'bluefit', 'bodytech', 'selfit', 'bio ritmo', 'total pass',
+  'petz', 'cobasi', 'petlove', 'petland',
+  'o boticario', 'natura', 'goodyear', 'cinemark', 'fast shop', 'magazine luiza', 'casas bahia', 'leroy merlin', 'telhanorte', 'tumelero', 'kalunga', 'ibyte',
+];
+export const nameKey = (n) => String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9& ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const CHAIN_KEYS = [...new Set(CHAINS.map(nameKey))].filter(Boolean);
+
+// brand/brand:wikidata/network indicam rede no OSM; também compara com uma lista de redes conhecidas.
+export function isChain(tags = {}) {
+  if (tags.brand || tags['brand:wikidata'] || tags.network || tags['operator:wikidata']) return true;
+  const n = ` ${nameKey(tags.name)} `;
+  return CHAIN_KEYS.some((k) => (k.length <= 5 ? n.includes(` ${k} `) : n.includes(k)));
+}
+
+// Mesmo nome aparecendo 3+ vezes na busca = rede (mesmo sem estar na lista).
+export function repeatedNames(elements, min = 3) {
+  const c = new Map();
+  for (const e of elements) { const k = nameKey(e.tags?.name); if (k) c.set(k, (c.get(k) || 0) + 1); }
+  return new Set([...c].filter(([, v]) => v >= min).map(([k]) => k));
 }

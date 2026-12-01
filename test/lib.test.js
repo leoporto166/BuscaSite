@@ -70,3 +70,20 @@ test('checkLinks: gera buscas do Google com o nome codificado', () => {
   assert.ok(!l.google.includes('&Cia'));
   assert.match(decodeURIComponent(l.instagram), /site:instagram\.com Divina/);
 });
+
+import { isClosed, isChain } from '../public/js/lib.js';
+
+test('isClosed: reconhece fechados e não descarta abertos', () => {
+  assert.equal(isClosed({ name: 'X', opening_hours: 'off' }), true);
+  assert.equal(isClosed({ name: 'X', 'disused:amenity': 'restaurant' }), true);
+  assert.equal(isClosed({ name: 'Pizzaria (fechada)' }), true);
+  assert.equal(isClosed({ name: 'Loja', end_date: '2023-05' }, new Date('2026-12-01')), true);
+  assert.equal(isClosed({ name: 'Padaria Central', opening_hours: 'Mo-Su 06:00-20:00' }), false);
+  assert.equal(isClosed({ name: 'Fechadura & Cia' }), false);
+});
+
+test('isChain: barra redes e preserva comércio local', () => {
+  for (const n of ['IZU', 'SUBWAY', 'SPOLLETO', 'LIFE BOX', 'MCDONALDS', 'MADERO', 'GIRAFAS', 'BURGERKING', 'BURKING', 'BOBS', 'HABIBIS', "McDonald's"]) assert.equal(isChain({ name: n }), true, n);
+  assert.equal(isChain({ name: 'Q', brand: 'X' }), true);
+  for (const n of ['Divina Pizzaria Bueno', 'Padaria Central', 'Extração de Ouro Lanches', 'Bar do Zé']) assert.equal(isChain({ name: n }), false, n);
+});

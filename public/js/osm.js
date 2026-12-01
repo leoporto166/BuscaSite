@@ -1,4 +1,4 @@
-import { NICHES, computeScore } from './lib.js';
+import { NICHES, computeScore, hasRealSite, isClosed, isChain, repeatedNames, nameKey } from './lib.js';
 
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 // Servidores públicos do Overpass: se um estiver lento/ocupado, tenta o próximo.
@@ -33,14 +33,15 @@ export async function geocode(city, fetchFn = fetch) {
   return { osmType: p.osm_type, osmId: Number(p.osm_id), bbox: [south, west, north, east] };
 }
 
-// Consulta Overpass: só negócios COM nome e SEM website/contact:website.
-export function buildQuery(nicheKey, place, limit = 100) {
+// Consulta Overpass: negócios COM nome. O filtro de site é feito depois, no navegador
+// (assim entram também os que só têm Instagram/Facebook/Linktree cadastrados como "site").
+export function buildQuery(nicheKey, place, limit = 300) {
   const niche = NICHES[nicheKey];
   if (!niche) throw new Error('Nicho inválido');
   const useArea = place.osmType === 'relation';
   const scope = useArea ? '(area.a)' : `(${place.bbox.join(',')})`;
   const parts = niche.osm
-    .map(([k, v]) => `  nwr["${k}"="${v}"]["name"][!"website"][!"contact:website"]${scope};`)
+    .map(([k, v]) => `  nwr["${k}"="${v}"]["name"]${scope};`)
     .join('\n');
   const area = useArea ? `area(id:${3600000000 + place.osmId})->.a;\n` : '';
   return `[out:json][timeout:25];\n${area}(\n${parts}\n);\nout center tags ${limit};`;
@@ -50,14 +51,17 @@ const clip = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n)
 
 export function normalize(elements, nicheKey, city) {
   const label = NICHES[nicheKey].label;
+  const repeated = repeatedNames(elements);
   return elements
-    .filter((e) => e.tags?.name)
+    .filter((e) => e.tags?.name && !isClosed(e.tags) && !isChain(e.tags) && !repeated.has(nameKey(e.tags.name)))
+    .filter((e) => !hasRealSite(e.tags.website || e.tags['contact:website'] || e.tags.url)) // site próprio => não é lead
     .map((e) => {
       const t = e.tags;
-      const phone = clip(t.phone || t['contact:phone'], 30);
+      const phone = clip(t.phone || t['contact:phone'] || t['contact:mobile'] || t['contact:whatsapp'], 30);
       const street = [t['addr:street'], t['addr:housenumber']].filter(Boolean).join(', ');
       const address = clip([street, t['addr:suburb'], t['addr:city']].filter(Boolean).join(' - '), 200);
-      const ig = (t['contact:instagram'] || t.instagram || '').replace(/^.*instagram\.com\//i, '').replace(/^@/, '').replace(/\/$/, '');
+      const social = [t['contact:instagram'], t.instagram, t.website, t['contact:website'], t.url].find((v) => /instagram\.com\//i.test(v || '') || /^@?[A-Za-z0-9._]{2,30}$/.test(v || '')) || '';
+      const ig = String(social).replace(/^.*instagram\.com\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '');
       return {
         name: clip(t.name, 120), category: label, address, city, phone,
         website: null, instagram: /^[A-Za-z0-9._]{2,30}$/.test(ig) ? ig : null,
@@ -101,9 +105,12 @@ async function overpass(query, fetchFn) {
 
 // Plano B: o Nominatim (mais estável) entende "tipo de lugar in cidade", mas devolve no máximo 40 por consulta.
 const NOMINATIM_PHRASES = {
-  restaurante: ['restaurant', 'fast food'], roupas: ['clothes shop'], barbearia_salao: ['hairdresser', 'beauty salon'],
-  mercado: ['supermarket', 'convenience store'], padaria: ['bakery'], farmacia: ['pharmacy'],
-  academia: ['gym'], pet: ['pet shop'], oficina: ['car repair'],
+  restaurante: ['restaurant', 'fast food'], cafe_bar: ['cafe', 'bar', 'ice cream'], roupas: ['clothes shop', 'boutique'],
+  calcados: ['shoe shop', 'jewelry shop'], barbearia_salao: ['hairdresser', 'beauty salon'], estetica: ['massage', 'tattoo'],
+  mercado: ['supermarket', 'convenience store'], acougue: ['butcher', 'greengrocer'], padaria: ['bakery'], farmacia: ['pharmacy'],
+  saude: ['dentist', 'clinic'], academia: ['gym'], pet: ['pet shop', 'veterinary'], oficina: ['car repair'],
+  eletronicos: ['electronics shop', 'mobile phone shop'], construcao: ['hardware store'], floricultura: ['florist', 'gift shop'],
+  escola: ['language school', 'driving school'], imobiliaria: ['estate agent'], escritorio: ['lawyer', 'accountant'], hotel: ['hotel', 'guest house'],
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -119,7 +126,6 @@ export async function searchNominatim({ niche, city, fetchFn = fetch, pause = 11
     for (const p of await res.json()) {
       const a = p.address || {};
       const tags = { ...(p.extratags || {}), name: p.name, 'addr:street': a.road, 'addr:housenumber': a.house_number, 'addr:suburb': a.suburb || a.neighbourhood, 'addr:city': a.city || a.town };
-      if (tags.website || tags['contact:website'] || tags.url) continue; // já tem site cadastrado
       seen.set(`${p.osm_type}/${p.osm_id}`, { type: p.osm_type, id: p.osm_id, tags });
     }
   }

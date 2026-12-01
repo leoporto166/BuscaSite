@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { buildQuery, normalize, searchOsm, geocode } from '../public/js/osm.js';
 import { analyzeText, describe } from '../public/js/analyze.js';
 
-test('Overpass: usa área para relation e exige ausência de website', () => {
+test('Overpass: usa área para relation (o filtro de site é feito depois, no navegador)', () => {
   const q = buildQuery('restaurante', { osmType: 'relation', osmId: 298285, bbox: [0, 0, 1, 1] });
   assert.match(q, /area\(id:3600298285\)->\.a;/);
-  assert.match(q, /\["amenity"="restaurant"\]\["name"\]\[!"website"\]\[!"contact:website"\]\(area\.a\)/);
+  assert.match(q, /\["amenity"="restaurant"\]\["name"\]\(area\.a\)/);
   assert.match(q, /"amenity"="fast_food"/);
-  assert.match(q, /out center tags 100;/);
+  assert.doesNotMatch(q, /!"website"/);
+  assert.match(q, /out center tags 300;/);
 });
 
 test('Overpass: usa bbox quando não é relation; nicho inválido é rejeitado', () => {
@@ -112,4 +113,26 @@ test('Overpass sem resultados: cai no Nominatim', async () => {
   };
   const leads = await searchOsm({ niche: 'roupas', city: 'Campinas, Goiânia', fetchFn, pause: 0 });
   assert.equal(leads.length, 1);
+});
+
+test('normalize: ignora quem tem site próprio, mas mantém quem só tem Instagram/Facebook', () => {
+  const out = normalize([
+    { type: 'node', id: 1, tags: { name: 'Com Site', website: 'https://comsite.com.br' } },
+    { type: 'node', id: 2, tags: { name: 'So Insta', website: 'https://www.instagram.com/soinsta/' } },
+    { type: 'node', id: 3, tags: { name: 'So Face', 'contact:website': 'https://facebook.com/soface' } },
+    { type: 'node', id: 4, tags: { name: 'Sem Nada' } },
+  ], 'roupas', 'X');
+  assert.deepEqual(out.map((l) => l.name), ['So Insta', 'So Face', 'Sem Nada']);
+  assert.equal(out[0].instagram, 'soinsta');
+});
+
+test('normalize: barra redes grandes, fechados e nomes repetidos', () => {
+  const els = [
+    ...['BURKING', 'GIRAFAS', 'Habibs', 'SUBWAY', 'McDonalds', 'MADERO', 'Spolleto', 'IZU', 'LIFE BOX', 'BOBS'].map((n, i) => ({ type: 'node', id: 100 + i, tags: { name: n } })),
+    { type: 'node', id: 1, tags: { name: 'Pizzaria Local', phone: '1' } },
+    { type: 'node', id: 2, tags: { name: 'Bar Fechado', opening_hours: 'off' } },
+    { type: 'node', id: 3, tags: { name: 'Lanches X', brand: 'Lanches X' } },
+    ...[7, 8, 9].map((i) => ({ type: 'node', id: i, tags: { name: 'Rede Desconhecida' } })),
+  ];
+  assert.deepEqual(normalize(els, 'restaurante', 'X').map((l) => l.name), ['Pizzaria Local']);
 });
