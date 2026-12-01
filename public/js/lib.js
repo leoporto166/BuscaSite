@@ -1,0 +1,131 @@
+// Funções puras e sem dependências externas (fáceis de testar).
+
+export const STATUSES = ['novo', 'contatado', 'respondeu', 'fechado', 'descartado'];
+
+// Nichos: tags do OpenStreetMap.
+export const NICHES = {
+  restaurante: { label: 'Restaurante / lanchonete', osm: [['amenity', 'restaurant'], ['amenity', 'fast_food']] },
+  roupas: { label: 'Loja de roupas', osm: [['shop', 'clothes']] },
+  barbearia_salao: { label: 'Barbearia / salão', osm: [['shop', 'hairdresser'], ['shop', 'beauty']] },
+  mercado: { label: 'Mercado / mercearia', osm: [['shop', 'supermarket'], ['shop', 'convenience']] },
+  padaria: { label: 'Padaria', osm: [['shop', 'bakery']] },
+  farmacia: { label: 'Farmácia', osm: [['amenity', 'pharmacy']] },
+  academia: { label: 'Academia', osm: [['leisure', 'fitness_centre']] },
+  pet: { label: 'Pet shop', osm: [['shop', 'pet']] },
+  oficina: { label: 'Oficina mecânica', osm: [['shop', 'car_repair']] },
+};
+
+const SOCIAL_HOSTS = [
+  'instagram.com', 'facebook.com', 'fb.com', 'fb.me', 'linktr.ee', 'wa.me', 'whatsapp.com',
+  'tiktok.com', 'bio.link', 'beacons.ai', 'taplink.cc', 'linkin.bio', 'lnk.bio', 'campsite.bio',
+  'twitter.com', 'x.com', 'youtube.com', 'youtu.be', 'ifood.com.br', 'goo.gl', 'g.page',
+];
+
+export function normalizeUrl(value) {
+  if (!value || typeof value !== 'string') return null;
+  const v = value.trim();
+  if (!v) return null;
+  try {
+    const u = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+    if (!u.hostname.includes('.')) return null;
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
+// true se o link é rede social / agregador / WhatsApp (ou seja, NÃO é site próprio)
+export function isSocialUrl(value) {
+  const url = normalizeUrl(value);
+  if (!url) return false;
+  const host = new URL(url).hostname.replace(/^www\./, '').toLowerCase();
+  return SOCIAL_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+}
+
+// "Tem site de verdade?" = há URL e ela não é rede social.
+export function hasRealSite(website) {
+  const url = normalizeUrl(website);
+  return Boolean(url) && !isSocialUrl(url);
+}
+
+export function computeScore({ hasSite, phone, rating, ratingCount }) {
+  let s = 0;
+  if (!hasSite) s += 40;
+  if (phone) s += 20;
+  if (typeof rating === 'number' && rating >= 4.0) s += 20;
+  if (typeof ratingCount === 'number' && ratingCount >= 50) s += 20;
+  return s;
+}
+
+export function cleanHandle(value) {
+  if (!value || typeof value !== 'string') return null;
+  const m = value.trim().match(/(?:instagram\.com\/)?@?([A-Za-z0-9._]{2,30})\/?$/);
+  return m ? m[1] : null;
+}
+
+// Extrai @, links e telefones (BR) de um texto colado (bio, descrição etc.)
+const BARE_DOMAIN = /(?:^|[\s(])((?:[a-z0-9-]+\.)+(?:com\.br|com|net|org|br|app|site|shop|store|bio|link|cc|ly|me|io|ee)(?:\/[^\s<>"')]*)?)/gi;
+
+export function extractContacts(text) {
+  const t = String(text || '');
+  const trim = (u) => u.replace(/[.,;!?]+$/, '');
+  const withScheme = [...t.matchAll(/(?:https?:\/\/|www\.)[^\s<>"')]+/gi)].map((m) => trim(m[0]));
+  // Domínios "pelados" (ex.: linktr.ee/loja, loja.com.br), fora e-mails e @handles.
+  const bare = [...t.matchAll(BARE_DOMAIN)].map((m) => trim(m[1])).filter((d) => !withScheme.some((u) => u.includes(d)));
+  const urls = [...withScheme, ...bare];
+  const igFromUrl = urls.map((u) => u.match(/instagram\.com\/([A-Za-z0-9._]{2,30})/i)?.[1]).find(Boolean);
+  const igFromAt = t.match(/(?:^|[\s(])@([A-Za-z0-9._]{2,30})/)?.[1];
+  const phoneMatch = t.match(/(?:\+?55\s?)?\(?\d{2}\)?\s?9?\d{4}[-\s]?\d{4}/);
+  const website = urls.find((u) => !/instagram\.com|wa\.me|api\.whatsapp/i.test(u)) || null;
+  return {
+    instagram: igFromUrl || igFromAt || null,
+    phone: phoneMatch ? phoneMatch[0].trim() : null,
+    website,
+    urls,
+  };
+}
+
+export function whatsappUrl(phone, message) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length < 10) return null;
+  const full = digits.startsWith('55') && digits.length >= 12 ? digits : `55${digits}`;
+  const base = `https://wa.me/${full}`;
+  return message ? `${base}?text=${encodeURIComponent(message)}` : base;
+}
+
+// Evita "CSV injection" no Excel/Sheets (células iniciadas por = + - @).
+export function csvCell(value) {
+  let s = value == null ? '' : String(value);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+export function toCsv(rows, columns) {
+  const header = columns.map(csvCell).join(',');
+  const lines = rows.map((r) => columns.map((c) => csvCell(r[c])).join(','));
+  return `﻿${[header, ...lines].join('\r\n')}\r\n`;
+}
+
+export function cacheKey(source, niche, city) {
+  return `${source}|${niche}|${String(city).trim().toLowerCase()}`;
+}
+
+// Mensagem-modelo de primeira abordagem (sem IA). Curta, humana e sem pressão.
+export function templateMessage({ name, city, instagram } = {}) {
+  const who = name && !name.startsWith('@') ? `a ${name}` : instagram ? `o perfil @${instagram}` : 'o trabalho de vocês';
+  return `Oi! Vi ${who}${city ? ` em ${city}` : ''} e gostei bastante do trabalho. Percebi que ainda não há um site próprio. Posso te mostrar como um site simples ajudaria a atrair mais clientes? Se não fizer sentido agora, sem problema!`;
+}
+
+// Defesa: recusa iniciar o site se alguém colocar uma chave SECRETA do Supabase no config.js.
+export function looksLikeSecretKey(key) {
+  const k = String(key || '').trim();
+  if (k.startsWith('sb_secret_')) return true;
+  const parts = k.split('.');
+  if (parts.length === 3) {
+    try {
+      const json = atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'));
+      return JSON.parse(json).role === 'service_role';
+    } catch { return false; }
+  }
+  return false;
+}

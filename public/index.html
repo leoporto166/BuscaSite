@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://xaalrvxixoucoacsowxv.supabase.co https://nominatim.openstreetmap.org https://overpass-api.de; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="robots" content="noindex, nofollow">
+  <title>BuscaSite</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Erro de configuração -->
+  <div id="view-config" class="center" hidden>
+    <div class="card narrow">
+      <div class="brand">BuscaSite</div>
+      <p id="config-msg" class="msg err" role="alert"></p>
+    </div>
+  </div>
+
+  <!-- Login -->
+  <div id="view-login" class="center" hidden>
+    <form id="login-form" class="card narrow">
+      <div>
+        <div class="brand">BuscaSite</div>
+        <p class="hint">Encontre negócios locais sem site e ofereça o seu trabalho.</p>
+      </div>
+      <label>E-mail <input name="email" type="email" autocomplete="username" required></label>
+      <label>Senha <input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary" type="submit">Entrar</button>
+      <p id="login-msg" class="msg" role="alert"></p>
+      <p class="hint center-text">Acesso restrito. O cadastro de novos usuários está desativado.</p>
+    </form>
+  </div>
+
+  <!-- App -->
+  <div id="view-app" class="app" hidden>
+    <aside class="side">
+      <div class="brand side-brand">BuscaSite</div>
+      <nav id="nav" aria-label="Principal">
+        <a href="#/leads" data-route="leads">Leads</a>
+        <a href="#/buscar" data-route="buscar">Buscar</a>
+        <a href="#/manual" data-route="manual">Adicionar manualmente</a>
+      </nav>
+      <div class="side-foot"><span id="user-email"></span><br><button id="logout" class="link" type="button">Sair</button></div>
+    </aside>
+
+    <main class="main">
+      <!-- Leads -->
+      <section id="route-leads" hidden>
+        <h1>Leads</h1>
+        <div class="toolbar">
+          <label class="grow"><span class="sr">Buscar lead</span><input id="f-q" type="search" placeholder="Buscar por nome, endereço, @..."></label>
+          <label><span class="sr">Status</span><select id="f-status"><option value="">Todos os status</option></select></label>
+          <label><span class="sr">Categoria</span><select id="f-category"><option value="">Todas as categorias</option></select></label>
+          <button id="export" type="button">Exportar CSV</button>
+        </div>
+        <p id="leads-msg" class="msg" role="status"></p>
+        <div id="leads-empty" class="empty" hidden></div>
+        <div id="leads-wrap" class="table-wrap" hidden>
+          <table>
+            <thead><tr><th>Negócio</th><th>Contato</th><th>Score</th><th>Status</th><th>Ações</th></tr></thead>
+            <tbody id="leads-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Buscar -->
+      <section id="route-buscar" hidden>
+        <h1>Busca automática</h1>
+        <form id="search-form" class="card">
+          <label>Cidade / bairro <input name="city" required minlength="2" maxlength="100" placeholder="Ex.: Pinheiros, São Paulo"></label>
+          <label>Nicho <select name="niche" id="niche" required></select></label>
+          <div class="info">Fonte: OpenStreetMap (gratuito, sem chave)</div>
+          <button class="primary" type="submit">Buscar</button>
+          <p id="search-msg" class="msg" role="status"></p>
+        </form>
+        <p class="hint wide">A cobertura de lojas pequenas no OpenStreetMap varia por região. Se vier pouco resultado, use "Adicionar manualmente" com o @ e a bio da loja. Buscas repetidas (mesmo nicho e cidade) são reaproveitadas por 7 dias para não sobrecarregar o serviço.</p>
+      </section>
+
+      <!-- Manual -->
+      <section id="route-manual" hidden>
+        <h1>Adicionar manualmente</h1>
+        <form id="manual-form" class="card">
+          <label>Cole o @, a bio, o link ou o que souber da loja (uma por vez)
+            <textarea name="text" rows="5" required maxlength="4000" placeholder="Ex.: @doceria.da.ana · Bolos e doces sob encomenda&#10;Pedidos pelo WhatsApp (11) 90000-0000&#10;linktr.ee/doceriadaana"></textarea>
+          </label>
+          <label>Cidade (opcional) <input name="city" maxlength="100"></label>
+          <p class="hint">O app não acessa o Instagram: ele lê só o texto colado. Extrai @, telefone e link e usa uma mensagem-modelo.</p>
+          <button class="primary" type="submit">Analisar</button>
+          <p id="manual-msg" class="msg" role="status"></p>
+        </form>
+
+        <form id="result-form" class="card" hidden>
+          <div class="row"><h2>Resultado</h2><span class="badge">sem IA</span></div>
+          <div class="grid2">
+            <label>Nome <input name="name" required maxlength="120"></label>
+            <label>Categoria <input name="category" maxlength="60" placeholder="Ex.: Doceria"></label>
+            <label>Instagram (sem @) <input name="instagram" maxlength="30"></label>
+            <label>Telefone <input name="phone" maxlength="30"></label>
+            <label>Link / site <input name="website" maxlength="300"></label>
+            <label>Score (0-100) <input name="score" type="number" min="0" max="100"></label>
+          </div>
+          <div id="r-note" class="info"></div>
+          <label>Oferta sugerida <input name="ai_offer" maxlength="200"></label>
+          <label>Mensagem <textarea name="ai_message" rows="4" maxlength="800"></textarea></label>
+          <input type="hidden" name="ai_summary"><input type="hidden" name="city">
+          <div class="row">
+            <button class="primary" type="submit">Salvar lead</button>
+            <button id="r-copy" type="button">Copiar mensagem</button>
+            <button id="r-discard" type="button">Descartar</button>
+          </div>
+          <p id="result-msg" class="msg" role="status"></p>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- Abordagem -->
+  <dialog id="approach-dialog" aria-labelledby="ap-title">
+    <h2 id="ap-title"></h2>
+    <p id="ap-summary"></p>
+    <p><b>Oferta sugerida:</b> <span id="ap-offer"></span></p>
+    <label>Mensagem <textarea id="ap-message" rows="5" maxlength="800"></textarea></label>
+    <p id="ap-msg" class="msg" role="status"></p>
+    <div class="row">
+      <button id="ap-generate" class="primary" type="button">Gerar mensagem-modelo</button>
+      <button id="ap-copy" type="button">Copiar</button>
+      <a id="ap-wa" class="btn" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
+      <button id="ap-close" class="link push" type="button">Fechar</button>
+    </div>
+  </dialog>
+
+  <!-- Notas -->
+  <dialog id="notes-dialog" aria-labelledby="nt-title">
+    <h2 id="nt-title">Notas</h2>
+    <label>Anotações sobre o lead <textarea id="nt-text" rows="4" maxlength="1000"></textarea></label>
+    <div class="row">
+      <button id="nt-save" class="primary" type="button">Salvar</button>
+      <button id="nt-close" class="link push" type="button">Cancelar</button>
+    </div>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="vendor/supabase.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
