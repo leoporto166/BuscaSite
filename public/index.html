@@ -58,7 +58,6 @@
           <label class="grow"><span class="sr">Buscar lead</span><input id="f-q" type="search" placeholder="Buscar por nome, endereço, @..."></label>
           <label><span class="sr">Ordenar</span><select id="f-sort"><option value="score">Maior score</option><option value="recent">Mais recentes</option><option value="name">Nome (A–Z)</option></select></label>
         </div>
-        <p class="note">Redes grandes e negócios marcados como fechados já ficam de fora das buscas.</p>
         <p id="leads-msg" class="msg" role="status"></p>
         <div id="leads-empty" class="empty" hidden></div>
         <div id="leads-wrap" class="table-wrap" hidden>
@@ -75,7 +74,7 @@
         <form id="search-form" class="card">
           <label>Cidade, estado <input name="city" required minlength="2" maxlength="100" placeholder="Ex.: Goiânia, Goiás"></label>
           <label>Nicho <select name="niche" id="niche" required></select></label>
-          <label class="check"><input type="checkbox" name="onlyContact" checked> Só negócios com telefone ou Instagram (descarta cadastros abandonados)</label>
+          <label class="check"><input type="checkbox" name="onlyContact"> Só negócios com telefone ou Instagram (descarta cadastros abandonados)</label>
           <div class="info">Fonte: OpenStreetMap (gratuito, sem chave)</div>
           <button class="primary" type="submit">Buscar</button>
           <p id="search-msg" class="msg" role="status"></p>
