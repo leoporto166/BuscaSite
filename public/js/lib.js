@@ -130,61 +130,9 @@ export function looksLikeSecretKey(key) {
   return false;
 }
 
-// Sinal de negócio ativo: tem telefone ou Instagram (o OSM não informa seguidores/posts).
-export const hasContact = (l) => Boolean(l?.phone || l?.instagram);
-
 // Links para o usuário conferir rápido se o negócio realmente não tem site.
 export function checkLinks(l) {
   const q = (t) => `https://www.google.com/search?q=${encodeURIComponent(t)}`;
   const base = [l.name, l.city].filter(Boolean).join(' ');
   return { google: q(`"${l.name}" ${l.city || ''} site`.trim()), instagram: q(`site:instagram.com ${base}`) };
 }
-
-// Detecta cadastros do OpenStreetMap que indicam negócio fechado/abandonado.
-const CLOSED_PREFIXES = ['disused:', 'abandoned:', 'was:', 'removed:', 'demolished:', 'closed:'];
-const CLOSED_NAME = /\b(fechad[oa]s?|encerrad[oa]s?|desativad[oa]s?|extint[oa]s?|closed)\b/i;
-
-export function isClosed(tags = {}, today = new Date()) {
-  if (String(tags.opening_hours || '').trim().toLowerCase() === 'off') return true;
-  for (const k of ['disused', 'abandoned', 'closed', 'demolished', 'removed']) if (/^(yes|true|1)$/i.test(tags[k] || '')) return true;
-  if (/^(closed|disused|abandoned|permanently[ _]closed|out[ _]of[ _]business)$/i.test(tags.operational_status || tags.status || tags['business:status'] || '')) return true;
-  if (Object.keys(tags).some((k) => CLOSED_PREFIXES.some((p) => k.startsWith(p)))) return true;
-  if (CLOSED_NAME.test(tags.name || '')) return true;
-  const end = String(tags.end_date || '').match(/^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/);
-  if (end) {
-    const d = new Date(Number(end[1]), Number(end[2] || 12) - 1, Number(end[3] || 28));
-    if (d <= today) return true;
-  }
-  return false;
-}
-
-// Grandes redes: já têm site, app e marketing; não são clientes para o seu serviço.
-const CHAINS = [
-  'mcdonald', 'burger king', 'burgerking', 'bobs', "bob's", 'subway', 'habibs', 'habibis', 'habib\'s', 'giraffas', 'girafas', 'madero', 'spoleto', 'spolleto',
-  'izu', 'life box', 'lifebox', 'outback', 'coco bambu', 'china in box', 'chinainbox', 'pizza hut', "domino's", 'dominos', 'kfc',
-  'starbucks', 'cacau show', 'kopenhagen', 'ráscal', 'rascal', 'vivenda do camarão', 'applebee', 'texas de brazil', 'fogo de chão',
-  'divino fogão', 'sushi loko', 'gendai', 'jeronimo', 'jerônimo', 'ráscal', 'ragazzo', 'mania de churrasco', 'pizza hut',
-  'drogasil', 'droga raia', 'raia', 'pacheco', 'pague menos', 'drogaria são paulo', 'drogaria sao paulo', 'farmácias app', 'panvel', 'ultrafarma', 'drogal',
-  'carrefour', 'atacadão', 'atacadao', 'assaí', 'assai', 'pão de açúcar', 'pao de acucar', 'walmart', 'big bompreço', 'extra', 'sam\'s club', 'makro', 'dia %', 'supermercados bh',
-  'renner', 'c&a', 'riachuelo', 'marisa', 'zara', 'hering', 'lojas americanas', 'havaianas', 'arezzo', 'dafiti', 'centauro', 'netshoes', 'pernambucanas', 'forum', 'colcci', 'farm ', 'vivara',
-  'smart fit', 'smartfit', 'bluefit', 'bodytech', 'selfit', 'bio ritmo', 'total pass',
-  'petz', 'cobasi', 'petlove', 'petland',
-  'o boticário', 'o boticario', 'natura', 'lojas rede', 'rede de padarias', 'goodyear', 'pneus', 'auto center', 'mecânico express', 'cinemark', 'fast shop', 'magazine luiza', 'casas bahia',
-];
-const normName = (n) => String(n || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9& ]+/g, ' ').replace(/\s+/g, ' ').trim();
-const CHAIN_KEYS = [...new Set(CHAINS.map((c) => normName(c.replace('%', ''))))].filter(Boolean);
-
-// brand/brand:wikidata/network indicam rede no OSM; também compara com uma lista de redes conhecidas.
-export function isChain(tags = {}) {
-  if (tags.brand || tags['brand:wikidata'] || tags.network || tags['operator:wikidata']) return true;
-  const n = ` ${normName(tags.name)} `;
-  return CHAIN_KEYS.some((k) => (k.length <= 5 ? n.includes(` ${k} `) : n.includes(k)));
-}
-
-// Mesmo nome aparecendo 3+ vezes na busca = rede (mesmo sem estar na lista).
-export function repeatedNames(elements, min = 3) {
-  const c = new Map();
-  for (const e of elements) { const k = normName(e.tags?.name); if (k) c.set(k, (c.get(k) || 0) + 1); }
-  return new Set([...c].filter(([, v]) => v >= min).map(([k]) => k));
-}
-export const nameKey = normName;

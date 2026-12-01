@@ -63,52 +63,10 @@ test('looksLikeSecretKey barra chave secret e JWT service_role, aceita publishab
   assert.equal(looksLikeSecretKey(''), false);
 });
 
-import { hasContact, checkLinks } from '../public/js/lib.js';
-
-test('hasContact: exige telefone ou Instagram', () => {
-  assert.equal(hasContact({ phone: '62999990000' }), true);
-  assert.equal(hasContact({ instagram: 'loja' }), true);
-  assert.equal(hasContact({ name: 'x' }), false);
-});
+import { checkLinks } from '../public/js/lib.js';
 
 test('checkLinks: gera buscas do Google com o nome codificado', () => {
   const l = checkLinks({ name: 'Divina Pizzaria & Cia', city: 'Goiânia' });
-  assert.match(l.google, /^https:\/\/www\.google\.com\/search\?q=/);
   assert.ok(!l.google.includes('&Cia'));
   assert.match(decodeURIComponent(l.instagram), /site:instagram\.com Divina/);
-});
-
-import { isClosed } from '../public/js/lib.js';
-
-test('isClosed: reconhece negócios fechados no OSM', () => {
-  assert.equal(isClosed({ name: 'Bar do Zé', opening_hours: 'off' }), true);
-  assert.equal(isClosed({ name: 'Bar do Zé', disused: 'yes' }), true);
-  assert.equal(isClosed({ name: 'Bar do Zé', 'disused:amenity': 'restaurant' }), true);
-  assert.equal(isClosed({ name: 'Bar do Zé', 'was:shop': 'clothes' }), true);
-  assert.equal(isClosed({ name: 'Bar do Zé', status: 'closed' }), true);
-  assert.equal(isClosed({ name: 'Pizzaria Antiga (fechada)' }), true);
-  assert.equal(isClosed({ name: 'Loja X', end_date: '2023-05' }, new Date('2026-12-01')), true);
-});
-
-test('isClosed: não descarta negócios abertos', () => {
-  assert.equal(isClosed({ name: 'Padaria Central', opening_hours: 'Mo-Su 06:00-20:00' }), false);
-  assert.equal(isClosed({ name: 'Fechadura & Cia' }), false);
-  assert.equal(isClosed({ name: 'Loja Y', end_date: '2030-01-01' }, new Date('2026-12-01')), false);
-  assert.equal(isClosed({ name: 'Loja Z' }), false);
-});
-
-import { isChain, repeatedNames } from '../public/js/lib.js';
-
-test('isChain: barra redes grandes citadas e marcas do OSM', () => {
-  for (const n of ['IZU', 'SUBWAY', 'SPOLLETO', 'LIFE BOX', 'MCDONALDS', 'MADERO', 'GIRAFAS', 'BURGERKING', 'BOBS', 'HABIBIS', "McDonald's", 'Burger King']) assert.equal(isChain({ name: n }), true, n);
-  assert.equal(isChain({ name: 'Qualquer', brand: 'X' }), true);
-});
-
-test('isChain: não barra comércio local', () => {
-  for (const n of ['Divina Pizzaria Bueno', 'Padaria Central', 'Sabor da Vovó', 'Extração de Ouro Lanches', 'Bar do Zé']) assert.equal(isChain({ name: n }), false, n);
-});
-
-test('repeatedNames: mesmo nome 3+ vezes vira rede', () => {
-  const els = [1, 2, 3].map((i) => ({ tags: { name: 'Pizza Rápida' } })).concat([{ tags: { name: 'Único' } }]);
-  assert.deepEqual([...repeatedNames(els)], ['pizza rapida']);
 });

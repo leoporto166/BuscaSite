@@ -1,4 +1,4 @@
-import { NICHES, STATUSES, whatsappUrl, toCsv, cacheKey, cleanHandle, normalizeUrl, hasRealSite, computeScore, looksLikeSecretKey, hasContact, checkLinks } from './js/lib.js';
+import { NICHES, STATUSES, whatsappUrl, toCsv, cacheKey, cleanHandle, normalizeUrl, hasRealSite, computeScore, looksLikeSecretKey, checkLinks } from './js/lib.js';
 import { createApi } from './js/api.js';
 import { searchOsm } from './js/osm.js';
 import { analyzeText, describe } from './js/analyze.js';
@@ -216,12 +216,11 @@ function start(sb) {
         say($('#search-msg'), `Essa busca já foi feita nos últimos ${OSM_CACHE_DAYS} dias. Veja os resultados na aba Leads.`);
         return;
       }
-      const all = await searchOsm({ niche, city });
-      const leads = f.get('onlyContact') ? all.filter(hasContact) : all;
+      const leads = await searchOsm({ niche, city });
       const { inserted, existing } = await api.insertLeads(leads);
       if (leads.length) await api.markCached(key);
       say($('#search-msg'), leads.length
-        ? `${inserted} novos, ${existing} já existentes (${leads.length} sem site no mapa${leads.length < all.length ? `, ${all.length - leads.length} sem contato descartados` : ''}; use Conferir para confirmar). Veja na aba Leads.`
+        ? `${inserted} novos, ${existing} já existentes (${leads.length} sem site no mapa; use Conferir para confirmar). Veja na aba Leads.`
         : 'Nenhum negócio sem site encontrado nessa região. Tente outro bairro ou o modo manual.');
     } catch (err) { say($('#search-msg'), errText(err), 'err'); } finally { btn.disabled = false; }
   });
