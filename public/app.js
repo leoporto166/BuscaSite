@@ -1,4 +1,4 @@
-import { NICHES, STATUSES, whatsappUrl, toCsv, cacheKey, cleanHandle, normalizeUrl, hasRealSite, computeScore, looksLikeSecretKey } from './js/lib.js';
+import { NICHES, STATUSES, whatsappUrl, toCsv, cacheKey, cleanHandle, normalizeUrl, hasRealSite, computeScore, looksLikeSecretKey, hasContact, checkLinks } from './js/lib.js';
 import { createApi } from './js/api.js';
 import { searchOsm } from './js/osm.js';
 import { analyzeText, describe } from './js/analyze.js';
@@ -76,7 +76,7 @@ function start(sb) {
   async function loadLeads() {
     const filters = { q: $('#f-q').value, status: $('#f-status').value, category: $('#f-category').value };
     let leads;
-    try { leads = await api.listLeads(filters); } catch (e) { say($('#leads-msg'), errText(e), 'err'); return; }
+    try { leads = await api.listLeads(filters); if (!filters.status && $('#f-hide').checked) leads = leads.filter((l) => l.status !== 'descartado'); } catch (e) { say($('#leads-msg'), errText(e), 'err'); return; }
     say($('#leads-msg'), '');
     const filtered = Object.values(filters).some(Boolean);
     $('#leads-empty').hidden = leads.length > 0;
@@ -112,6 +112,10 @@ function start(sb) {
       h('td', {}, status),
       h('td', {}, h('div', { class: 'actions' },
         wa && h('a', { class: 'btn wa', href: wa, target: '_blank', rel: 'noopener noreferrer' }, 'WhatsApp'),
+        h('a', { class: 'btn', href: checkLinks(l).google, target: '_blank', rel: 'noopener noreferrer', title: 'Pesquisar no Google para ver se já tem site' }, 'Conferir'),
+        h('button', { type: 'button', onclick: async () => {
+          try { await api.updateLead(l.id, { status: 'descartado', notes: [l.notes, 'tem site'].filter(Boolean).join(' | ').slice(0, 1000) }); loadLeads(); } catch (err) { alert(errText(err)); }
+        } }, 'Tem site'),
         h('button', { type: 'button', onclick: () => openApproach(l) }, 'Abordagem'),
         h('button', { type: 'button', onclick: () => openNotes(l) }, 'Notas'),
         h('button', { type: 'button', class: 'del', onclick: async () => {
@@ -123,6 +127,7 @@ function start(sb) {
   let timer;
   $('#f-q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(loadLeads, 300); });
   $('#f-status').addEventListener('change', loadLeads);
+  $('#f-hide').addEventListener('change', loadLeads);
   $('#f-category').addEventListener('change', loadLeads);
 
   $('#export').addEventListener('click', async () => {
@@ -188,11 +193,12 @@ function start(sb) {
         say($('#search-msg'), `Essa busca já foi feita nos últimos ${OSM_CACHE_DAYS} dias. Veja os resultados na aba Leads.`);
         return;
       }
-      const leads = await searchOsm({ niche, city });
+      const all = await searchOsm({ niche, city });
+      const leads = f.get('onlyContact') ? all.filter(hasContact) : all;
       const { inserted, existing } = await api.insertLeads(leads);
       if (leads.length) await api.markCached(key);
       say($('#search-msg'), leads.length
-        ? `${inserted} novos, ${existing} já existentes (${leads.length} sem site encontrados). Veja na aba Leads.`
+        ? `${inserted} novos, ${existing} já existentes (${leads.length} sem site no mapa${leads.length < all.length ? `, ${all.length - leads.length} sem contato descartados` : ''}; use Conferir para confirmar). Veja na aba Leads.`
         : 'Nenhum negócio sem site encontrado nessa região. Tente outro bairro ou o modo manual.');
     } catch (err) { say($('#search-msg'), errText(err), 'err'); } finally { btn.disabled = false; }
   });

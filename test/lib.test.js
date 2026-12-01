@@ -62,3 +62,18 @@ test('looksLikeSecretKey barra chave secret e JWT service_role, aceita publishab
   assert.equal(looksLikeSecretKey('sb_publishable_abcdefghijklmnop'), false);
   assert.equal(looksLikeSecretKey(''), false);
 });
+
+import { hasContact, checkLinks } from '../public/js/lib.js';
+
+test('hasContact: exige telefone ou Instagram', () => {
+  assert.equal(hasContact({ phone: '62999990000' }), true);
+  assert.equal(hasContact({ instagram: 'loja' }), true);
+  assert.equal(hasContact({ name: 'x' }), false);
+});
+
+test('checkLinks: gera buscas do Google com o nome codificado', () => {
+  const l = checkLinks({ name: 'Divina Pizzaria & Cia', city: 'Goiânia' });
+  assert.match(l.google, /^https:\/\/www\.google\.com\/search\?q=/);
+  assert.ok(!l.google.includes('&Cia'));
+  assert.match(decodeURIComponent(l.instagram), /site:instagram\.com Divina/);
+});

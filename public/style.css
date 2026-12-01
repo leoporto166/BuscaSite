@@ -73,3 +73,6 @@ dialog { width: 92vw; max-width: 560px; border: 1px solid var(--line); border-ra
 dialog[open] { display: flex; flex-direction: column; gap: 14px; }
 dialog::backdrop { background: rgba(20, 24, 22, .45); }
 dialog p { margin: 0; line-height: 1.5; }
+
+label.check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+label.check input { width: auto; margin: 0; }

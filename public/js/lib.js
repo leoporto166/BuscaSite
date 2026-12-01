@@ -129,3 +129,13 @@ export function looksLikeSecretKey(key) {
   }
   return false;
 }
+
+// Sinal de negócio ativo: tem telefone ou Instagram (o OSM não informa seguidores/posts).
+export const hasContact = (l) => Boolean(l?.phone || l?.instagram);
+
+// Links para o usuário conferir rápido se o negócio realmente não tem site.
+export function checkLinks(l) {
+  const q = (t) => `https://www.google.com/search?q=${encodeURIComponent(t)}`;
+  const base = [l.name, l.city].filter(Boolean).join(' ');
+  return { google: q(`"${l.name}" ${l.city || ''} site`.trim()), instagram: q(`site:instagram.com ${base}`) };
+}

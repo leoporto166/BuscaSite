@@ -53,6 +53,7 @@
           <label class="grow"><span class="sr">Buscar lead</span><input id="f-q" type="search" placeholder="Buscar por nome, endereço, @..."></label>
           <label><span class="sr">Status</span><select id="f-status"><option value="">Todos os status</option></select></label>
           <label><span class="sr">Categoria</span><select id="f-category"><option value="">Todas as categorias</option></select></label>
+          <label class="check"><input id="f-hide" type="checkbox" checked> Ocultar descartados</label>
           <button id="export" type="button">Exportar CSV</button>
         </div>
         <p id="leads-msg" class="msg" role="status"></p>
@@ -71,6 +72,7 @@
         <form id="search-form" class="card">
           <label>Cidade, estado <input name="city" required minlength="2" maxlength="100" placeholder="Ex.: Goiânia, Goiás"></label>
           <label>Nicho <select name="niche" id="niche" required></select></label>
+          <label class="check"><input type="checkbox" name="onlyContact" checked> Só negócios com telefone ou Instagram (descarta cadastros abandonados)</label>
           <div class="info">Fonte: OpenStreetMap (gratuito, sem chave)</div>
           <button class="primary" type="submit">Buscar</button>
           <p id="search-msg" class="msg" role="status"></p>
