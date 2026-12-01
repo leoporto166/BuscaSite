@@ -1,12 +1,25 @@
 import { NICHES, computeScore } from './lib.js';
 
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
+// Servidores públicos do Overpass: se um estiver lento/ocupado, tenta o próximo.
+const OVERPASS_ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+];
+const OVERPASS_TIMEOUT_MS = 35000;
+
+const isTimeout = (e) => e?.name === 'TimeoutError' || e?.name === 'AbortError';
 
 // Roda no navegador. Navegadores não permitem definir User-Agent; o Referer do site já identifica a origem.
 export async function geocode(city, fetchFn = fetch) {
   const url = `${NOMINATIM}?${new URLSearchParams({ q: city, format: 'jsonv2', limit: '1', countrycodes: 'br' })}`;
-  const res = await fetchFn(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
+  let res;
+  try {
+    res = await fetchFn(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
+  } catch (e) {
+    throw new Error(isTimeout(e) ? 'O serviço que localiza a cidade (Nominatim) demorou demais. Tente de novo em instantes.' : `Não consegui acessar o Nominatim: ${e.message}`);
+  }
   if (!res.ok) throw new Error(`Nominatim respondeu ${res.status}`);
   const p = (await res.json())[0];
   if (!p) return null;
@@ -48,16 +61,31 @@ export function normalize(elements, nicheKey, city) {
     });
 }
 
+async function overpass(query, fetchFn) {
+  let last;
+  for (const url of OVERPASS_ENDPOINTS) {
+    try {
+      const res = await fetchFn(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ data: query }).toString(),
+        signal: AbortSignal.timeout(OVERPASS_TIMEOUT_MS),
+      });
+      if (!res.ok) { last = new Error(`Overpass respondeu ${res.status}`); continue; }
+      const data = await res.json();
+      // Overpass devolve 200 com "remark" quando estoura o tempo/memória no servidor.
+      if (/timed out|out of memory/i.test(data.remark || '') && !(data.elements || []).length) { last = new Error('timeout no servidor'); continue; }
+      return data;
+    } catch (e) { last = e; }
+  }
+  throw new Error(isTimeout(last) || /timeout/i.test(last?.message || '')
+    ? 'O OpenStreetMap demorou demais para responder. Tente uma área menor (ex.: "Setor Bueno, Goiânia") ou tente de novo em alguns minutos.'
+    : `Não consegui consultar o OpenStreetMap (${last?.message || 'erro desconhecido'}). Tente de novo em instantes.`);
+}
+
 export async function searchOsm({ niche, city, fetchFn = fetch }) {
   const place = await geocode(city, fetchFn);
-  if (!place) throw new Error(`Não encontrei "${city}" no OpenStreetMap. Tente "Cidade, Estado".`);
-  const res = await fetchFn(OVERPASS, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ data: buildQuery(niche, place) }).toString(),
-    signal: AbortSignal.timeout(40000),
-  });
-  if (!res.ok) throw new Error(`Overpass respondeu ${res.status} (servidor ocupado; tente de novo em instantes)`);
-  const data = await res.json();
+  if (!place) throw new Error(`Não encontrei "${city}" no OpenStreetMap. Confira a grafia e use "Cidade, Estado".`);
+  const data = await overpass(buildQuery(niche, place), fetchFn);
   return normalize(data.elements || [], niche, city);
 }

@@ -181,7 +181,7 @@ function start(sb) {
     const city = String(f.get('city')).trim();
     const niche = String(f.get('niche'));
     const btn = $('button[type=submit]', e.target);
-    btn.disabled = true; say($('#search-msg'), 'Buscando... pode levar até 40 segundos.');
+    btn.disabled = true; say($('#search-msg'), 'Buscando... pode levar até 1 minuto.');
     try {
       const key = cacheKey('osm', niche, city);
       if (await api.isCached(key, OSM_CACHE_DAYS)) {

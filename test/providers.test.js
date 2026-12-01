@@ -45,6 +45,41 @@ test('searchOsm: geocodifica, consulta Overpass e normaliza (fetch simulado)', a
   await assert.rejects(searchOsm({ niche: 'padaria', city: 'X', fetchFn: async () => ({ ok: false, status: 429 }) }), /429/);
 });
 
+const geo = { ok: true, status: 200, json: async () => [{ osm_type: 'relation', osm_id: 1, boundingbox: ['-23.6', '-23.5', '-46.7', '-46.6'] }] };
+const timeoutErr = () => Object.assign(new Error('signal timed out'), { name: 'TimeoutError' });
+
+test('Overpass lento: tenta o servidor seguinte e funciona', async () => {
+  const hosts = [];
+  const fetchFn = async (url) => {
+    const u = String(url);
+    if (u.includes('nominatim')) return geo;
+    hosts.push(new URL(u).hostname);
+    if (u.includes('overpass-api.de')) throw timeoutErr();
+    return { ok: true, status: 200, json: async () => ({ elements: [{ type: 'node', id: 7, tags: { name: 'Barbearia X' } }] }) };
+  };
+  const leads = await searchOsm({ niche: 'barbearia_salao', city: 'Goiânia, Goiás', fetchFn });
+  assert.equal(leads.length, 1);
+  assert.deepEqual(hosts, ['overpass-api.de', 'overpass.kumi.systems']);
+});
+
+test('Overpass: remark de timeout no servidor também cai para o próximo', async () => {
+  let n = 0;
+  const fetchFn = async (url) => {
+    if (String(url).includes('nominatim')) return geo;
+    n += 1;
+    return { ok: true, status: 200, json: async () => (n === 1 ? { elements: [], remark: 'runtime error: Query timed out in "query" at line 3' } : { elements: [{ type: 'node', id: 8, tags: { name: 'Salão Y' } }] }) };
+  };
+  assert.equal((await searchOsm({ niche: 'barbearia_salao', city: 'Goiânia', fetchFn })).length, 1);
+  assert.equal(n, 2);
+});
+
+test('Todos os servidores lentos: mensagem clara em português (não "signal timed out")', async () => {
+  const fetchFn = async (url) => { if (String(url).includes('nominatim')) return geo; throw timeoutErr(); };
+  await assert.rejects(searchOsm({ niche: 'padaria', city: 'Goiânia', fetchFn }), /demorou demais.*área menor/);
+  const slowGeo = async () => { throw timeoutErr(); };
+  await assert.rejects(searchOsm({ niche: 'padaria', city: 'Goiânia', fetchFn: slowGeo }), /Nominatim\) demorou demais/);
+});
+
 test('analyzeText extrai contatos e trata link social como "sem site"', () => {
   const r = analyzeText('@doceria.da.ana Bolos sob encomenda\n(11) 91234-5678 linktr.ee/doceriadaana', 'Santos');
   assert.equal(r.name, '@doceria.da.ana');
