@@ -24,7 +24,12 @@ export async function geocode(city, fetchFn = fetch) {
   if (!res.ok) throw new Error(`Nominatim respondeu ${res.status}`);
   const p = (await res.json())[0];
   if (!p) return null;
-  const [south, north, west, east] = p.boundingbox.map(Number);
+  let [south, north, west, east] = p.boundingbox.map(Number);
+  // Bairros costumam vir como um ponto (caixa quase zero): amplia para ~2 km ao redor, senão a busca não acha nada.
+  const MIN_HALF = 0.02;
+  const lat = Number(p.lat) || (south + north) / 2; const lon = Number(p.lon) || (west + east) / 2;
+  if (north - south < MIN_HALF * 2) { south = lat - MIN_HALF; north = lat + MIN_HALF; }
+  if (east - west < MIN_HALF * 2) { west = lon - MIN_HALF; east = lon + MIN_HALF; }
   return { osmType: p.osm_type, osmId: Number(p.osm_id), bbox: [south, west, north, east] };
 }
 
@@ -126,7 +131,10 @@ export async function searchOsm({ niche, city, fetchFn = fetch, pause }) {
   if (!place) throw new Error(`Não encontrei "${city}" no OpenStreetMap. Confira a grafia e use "Cidade, Estado".`);
   try {
     const data = await overpass(buildQuery(niche, place), fetchFn);
-    return normalize(data.elements || [], niche, city);
+    const found = normalize(data.elements || [], niche, city);
+    if (found.length) return found;
+    // Overpass respondeu, mas sem nada: tenta o Nominatim antes de desistir.
+    try { return await searchNominatim({ niche, city, fetchFn, pause: pause ?? 1100 }); } catch { return found; }
   } catch (e) {
     // Overpass sobrecarregado: usa o Plano B (até 40 resultados por tipo).
     try { return await searchNominatim({ niche, city, fetchFn, pause: pause ?? 1100 }); } catch { throw e; }

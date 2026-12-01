@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildQuery, normalize, searchOsm } from '../public/js/osm.js';
+import { buildQuery, normalize, searchOsm, geocode } from '../public/js/osm.js';
 import { analyzeText, describe } from '../public/js/analyze.js';
 
 test('Overpass: usa área para relation e exige ausência de website', () => {
@@ -93,4 +93,23 @@ test('Overpass fora do ar: usa o Nominatim e descarta quem já tem site', async 
   assert.equal(leads[0].name, 'Loja Sem Site');
   assert.equal(leads[0].source_id, 'node/1');
   assert.ok(urls.some((u) => /q=clothes\+shop\+in\+Campinas/.test(u)));
+});
+
+test('geocode: bairro que vem como ponto ganha uma caixa de ~2 km', async () => {
+  const pt = { ok: true, status: 200, json: async () => [{ osm_type: 'node', osm_id: 9, lat: '-16.70', lon: '-49.27', boundingbox: ['-16.7001', '-16.6999', '-49.2701', '-49.2699'] }] };
+  const place = await geocode('Campinas, Goiânia', async () => pt);
+  const [s, w, n, e] = place.bbox;
+  assert.ok(n - s > 0.039 && e - w > 0.039);
+  assert.ok(s < -16.70 && n > -16.70);
+});
+
+test('Overpass sem resultados: cai no Nominatim', async () => {
+  const fetchFn = async (url) => {
+    const u = String(url);
+    if (u.includes('limit=1&')) return geo;
+    if (u.includes('nominatim')) return { ok: true, status: 200, json: async () => [{ osm_type: 'node', osm_id: 3, name: 'Loja Nova', extratags: {}, address: {} }] };
+    return { ok: true, status: 200, json: async () => ({ elements: [] }) };
+  };
+  const leads = await searchOsm({ niche: 'roupas', city: 'Campinas, Goiânia', fetchFn, pause: 0 });
+  assert.equal(leads.length, 1);
 });
