@@ -77,3 +77,22 @@ test('checkLinks: gera buscas do Google com o nome codificado', () => {
   assert.ok(!l.google.includes('&Cia'));
   assert.match(decodeURIComponent(l.instagram), /site:instagram\.com Divina/);
 });
+
+import { isClosed } from '../public/js/lib.js';
+
+test('isClosed: reconhece negócios fechados no OSM', () => {
+  assert.equal(isClosed({ name: 'Bar do Zé', opening_hours: 'off' }), true);
+  assert.equal(isClosed({ name: 'Bar do Zé', disused: 'yes' }), true);
+  assert.equal(isClosed({ name: 'Bar do Zé', 'disused:amenity': 'restaurant' }), true);
+  assert.equal(isClosed({ name: 'Bar do Zé', 'was:shop': 'clothes' }), true);
+  assert.equal(isClosed({ name: 'Bar do Zé', status: 'closed' }), true);
+  assert.equal(isClosed({ name: 'Pizzaria Antiga (fechada)' }), true);
+  assert.equal(isClosed({ name: 'Loja X', end_date: '2023-05' }, new Date('2026-12-01')), true);
+});
+
+test('isClosed: não descarta negócios abertos', () => {
+  assert.equal(isClosed({ name: 'Padaria Central', opening_hours: 'Mo-Su 06:00-20:00' }), false);
+  assert.equal(isClosed({ name: 'Fechadura & Cia' }), false);
+  assert.equal(isClosed({ name: 'Loja Y', end_date: '2030-01-01' }, new Date('2026-12-01')), false);
+  assert.equal(isClosed({ name: 'Loja Z' }), false);
+});

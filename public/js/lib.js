@@ -139,3 +139,21 @@ export function checkLinks(l) {
   const base = [l.name, l.city].filter(Boolean).join(' ');
   return { google: q(`"${l.name}" ${l.city || ''} site`.trim()), instagram: q(`site:instagram.com ${base}`) };
 }
+
+// Detecta cadastros do OpenStreetMap que indicam negócio fechado/abandonado.
+const CLOSED_PREFIXES = ['disused:', 'abandoned:', 'was:', 'removed:', 'demolished:', 'closed:'];
+const CLOSED_NAME = /\b(fechad[oa]s?|encerrad[oa]s?|desativad[oa]s?|extint[oa]s?|closed)\b/i;
+
+export function isClosed(tags = {}, today = new Date()) {
+  if (String(tags.opening_hours || '').trim().toLowerCase() === 'off') return true;
+  for (const k of ['disused', 'abandoned', 'closed', 'demolished', 'removed']) if (/^(yes|true|1)$/i.test(tags[k] || '')) return true;
+  if (/^(closed|disused|abandoned|permanently[ _]closed|out[ _]of[ _]business)$/i.test(tags.operational_status || tags.status || tags['business:status'] || '')) return true;
+  if (Object.keys(tags).some((k) => CLOSED_PREFIXES.some((p) => k.startsWith(p)))) return true;
+  if (CLOSED_NAME.test(tags.name || '')) return true;
+  const end = String(tags.end_date || '').match(/^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/);
+  if (end) {
+    const d = new Date(Number(end[1]), Number(end[2] || 12) - 1, Number(end[3] || 28));
+    if (d <= today) return true;
+  }
+  return false;
+}
