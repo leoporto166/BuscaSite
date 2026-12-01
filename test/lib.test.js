@@ -96,3 +96,19 @@ test('isClosed: não descarta negócios abertos', () => {
   assert.equal(isClosed({ name: 'Loja Y', end_date: '2030-01-01' }, new Date('2026-12-01')), false);
   assert.equal(isClosed({ name: 'Loja Z' }), false);
 });
+
+import { isChain, repeatedNames } from '../public/js/lib.js';
+
+test('isChain: barra redes grandes citadas e marcas do OSM', () => {
+  for (const n of ['IZU', 'SUBWAY', 'SPOLLETO', 'LIFE BOX', 'MCDONALDS', 'MADERO', 'GIRAFAS', 'BURGERKING', 'BOBS', 'HABIBIS', "McDonald's", 'Burger King']) assert.equal(isChain({ name: n }), true, n);
+  assert.equal(isChain({ name: 'Qualquer', brand: 'X' }), true);
+});
+
+test('isChain: não barra comércio local', () => {
+  for (const n of ['Divina Pizzaria Bueno', 'Padaria Central', 'Sabor da Vovó', 'Extração de Ouro Lanches', 'Bar do Zé']) assert.equal(isChain({ name: n }), false, n);
+});
+
+test('repeatedNames: mesmo nome 3+ vezes vira rede', () => {
+  const els = [1, 2, 3].map((i) => ({ tags: { name: 'Pizza Rápida' } })).concat([{ tags: { name: 'Único' } }]);
+  assert.deepEqual([...repeatedNames(els)], ['pizza rapida']);
+});

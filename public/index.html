@@ -48,14 +48,17 @@
     <main class="main">
       <!-- Leads -->
       <section id="route-leads" hidden>
-        <h1>Leads</h1>
+        <div class="page-head">
+          <div><h1>Leads</h1><p id="leads-summary" class="hint"></p></div>
+          <div class="head-actions"><button id="export" type="button">Exportar CSV</button><a class="btn primary" href="#/buscar">+ Nova busca</a></div>
+        </div>
+        <div id="cat-tabs" class="cat-tabs" role="tablist" aria-label="Categorias"></div>
+        <div id="status-tabs" class="tabs" role="tablist" aria-label="Filtrar por status"></div>
         <div class="toolbar">
           <label class="grow"><span class="sr">Buscar lead</span><input id="f-q" type="search" placeholder="Buscar por nome, endereço, @..."></label>
-          <label><span class="sr">Status</span><select id="f-status"><option value="">Todos os status</option></select></label>
-          <label><span class="sr">Categoria</span><select id="f-category"><option value="">Todas as categorias</option></select></label>
-          <label class="check"><input id="f-hide" type="checkbox" checked> Ocultar descartados</label>
-          <button id="export" type="button">Exportar CSV</button>
+          <label><span class="sr">Ordenar</span><select id="f-sort"><option value="score">Maior score</option><option value="recent">Mais recentes</option><option value="name">Nome (A–Z)</option></select></label>
         </div>
+        <p class="note">Redes grandes e negócios marcados como fechados já ficam de fora das buscas.</p>
         <p id="leads-msg" class="msg" role="status"></p>
         <div id="leads-empty" class="empty" hidden></div>
         <div id="leads-wrap" class="table-wrap" hidden>

@@ -70,23 +70,45 @@ function start(sb) {
   $('#logout').addEventListener('click', () => api.signOut());
 
   // ----- Leads -----
-  $('#f-status').append(...STATUSES.map((s) => h('option', { value: s }, s)));
+  let tab = 'ativos';
+  let cat = 'Todos';
   $('#niche').append(...Object.entries(NICHES).map(([k, n]) => h('option', { value: k }, n.label)));
 
+  const TAB_LABEL = { ativos: 'Ativos', novo: 'Novo', contatado: 'Contatado', respondeu: 'Respondeu', fechado: 'Fechado', descartado: 'Descartado' };
+  const SORTS = {
+    score: (x, y) => y.score - x.score || y.id - x.id,
+    recent: (x, y) => y.id - x.id,
+    name: (x, y) => String(x.name).localeCompare(String(y.name), 'pt-BR'),
+  };
+
+  function paintTabs(all, scope) {
+    const count = (list, k) => (k === 'ativos' ? list.filter((l) => l.status !== 'descartado').length : list.filter((l) => l.status === k).length);
+    const cats = ['Todos', ...[...new Set(all.map((l) => l.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'))];
+    $('#cat-tabs').replaceChildren(...cats.map((c) => h('button', {
+      type: 'button', role: 'tab', class: `cat${c === cat ? ' on' : ''}`, 'aria-selected': String(c === cat),
+      onclick: () => { cat = c; tab = 'ativos'; loadLeads(); },
+    }, c, h('span', { class: 'n' }, String(c === 'Todos' ? count(all, 'ativos') : count(all.filter((l) => l.category === c), 'ativos'))))));
+    $('#status-tabs').replaceChildren(...Object.keys(TAB_LABEL).map((k) => h('button', {
+      type: 'button', role: 'tab', class: `tab${k === tab ? ' on' : ''}`, 'aria-selected': String(k === tab),
+      onclick: () => { tab = k; loadLeads(); },
+    }, TAB_LABEL[k], h('span', { class: 'n' }, String(count(scope, k))))));
+    $('#leads-summary').textContent = `${cat} · ${count(scope, 'ativos')} leads ativos · ${count(scope, 'novo')} novos para abordar`;
+  }
+
   async function loadLeads() {
-    const filters = { q: $('#f-q').value, status: $('#f-status').value, category: $('#f-category').value };
-    let leads;
-    try { leads = await api.listLeads(filters); if (!filters.status && $('#f-hide').checked) leads = leads.filter((l) => l.status !== 'descartado'); } catch (e) { say($('#leads-msg'), errText(e), 'err'); return; }
+    const filters = { q: $('#f-q').value };
+    let all;
+    try { all = await api.listLeads(filters); } catch (e) { say($('#leads-msg'), errText(e), 'err'); return; }
     say($('#leads-msg'), '');
-    const filtered = Object.values(filters).some(Boolean);
+    if (cat !== 'Todos' && !all.some((l) => l.category === cat)) cat = 'Todos';
+    const scope = cat === 'Todos' ? all : all.filter((l) => l.category === cat);
+    paintTabs(all, scope);
+    const leads = scope.filter((l) => (tab === 'ativos' ? l.status !== 'descartado' : l.status === tab)).sort(SORTS[$('#f-sort').value] || SORTS.score);
+    const filtered = Boolean(filters.q || cat !== 'Todos' || tab !== 'ativos');
     $('#leads-empty').hidden = leads.length > 0;
-    $('#leads-empty').textContent = filtered ? 'Nenhum lead com esses filtros.' : 'Nenhum lead ainda. Use Buscar ou Adicionar manualmente.';
+    $('#leads-empty').textContent = filtered ? 'Nenhum lead nessa seleção.' : 'Nenhum lead ainda. Use Buscar ou Adicionar manualmente.';
     $('#leads-wrap').hidden = leads.length === 0;
     $('#leads-body').replaceChildren(...leads.map(row));
-    api.categories().then((cats) => {
-      const sel = $('#f-category'); const cur = sel.value;
-      sel.replaceChildren(h('option', { value: '' }, 'Todas as categorias'), ...cats.map((c) => h('option', { value: c, selected: c === cur }, c)));
-    }).catch(() => {});
   }
 
   function row(l) {
@@ -112,23 +134,24 @@ function start(sb) {
       h('td', {}, status),
       h('td', {}, h('div', { class: 'actions' },
         wa && h('a', { class: 'btn wa', href: wa, target: '_blank', rel: 'noopener noreferrer' }, 'WhatsApp'),
-        h('a', { class: 'btn', href: checkLinks(l).google, target: '_blank', rel: 'noopener noreferrer', title: 'Pesquisar no Google para ver se já tem site' }, 'Conferir'),
-        h('button', { type: 'button', onclick: async () => {
-          try { await api.updateLead(l.id, { status: 'descartado', notes: [l.notes, 'tem site'].filter(Boolean).join(' | ').slice(0, 1000) }); loadLeads(); } catch (err) { alert(errText(err)); }
-        } }, 'Tem site'),
         h('button', { type: 'button', onclick: () => openApproach(l) }, 'Abordagem'),
-        h('button', { type: 'button', onclick: () => openNotes(l) }, 'Notas'),
-        h('button', { type: 'button', class: 'del', onclick: async () => {
-          if (!confirm(`Excluir "${l.name}"?`)) return;
-          try { await api.deleteLead(l.id); loadLeads(); } catch (err) { alert(errText(err)); }
-        } }, 'Excluir'))));
+        h('details', { class: 'more' },
+          h('summary', { 'aria-label': 'Mais ações' }, '⋯'),
+          h('div', { class: 'menu' },
+            h('a', { href: checkLinks(l).google, target: '_blank', rel: 'noopener noreferrer', title: 'Pesquisar no Google para ver se já tem site' }, 'Conferir no Google'),
+            h('button', { type: 'button', onclick: async () => {
+              try { await api.updateLead(l.id, { status: 'descartado', notes: [l.notes, 'tem site'].filter(Boolean).join(' | ').slice(0, 1000) }); loadLeads(); } catch (err) { alert(errText(err)); }
+            } }, 'Já tem site (descartar)'),
+            h('button', { type: 'button', onclick: () => openNotes(l) }, 'Notas'),
+            h('button', { type: 'button', class: 'del', onclick: async () => {
+              if (!confirm(`Excluir "${l.name}"?`)) return;
+              try { await api.deleteLead(l.id); loadLeads(); } catch (err) { alert(errText(err)); }
+            } }, 'Excluir'))))));
   }
 
   let timer;
   $('#f-q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(loadLeads, 300); });
-  $('#f-status').addEventListener('change', loadLeads);
-  $('#f-hide').addEventListener('change', loadLeads);
-  $('#f-category').addEventListener('change', loadLeads);
+  $('#f-sort').addEventListener('change', loadLeads);
 
   $('#export').addEventListener('click', async () => {
     try {
