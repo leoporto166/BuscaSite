@@ -6,10 +6,10 @@ import { analyzeText, describe } from '../public/js/analyze.js';
 test('Overpass: usa área para relation (o filtro de site é feito depois, no navegador)', () => {
   const q = buildQuery('restaurante', { osmType: 'relation', osmId: 298285, bbox: [0, 0, 1, 1] });
   assert.match(q, /area\(id:3600298285\)->\.a;/);
-  assert.match(q, /\["amenity"="restaurant"\]\["name"\]\[!"brand"\]\[!"network"\]\(area\.a\)/);
+  assert.match(q, /\["amenity"="restaurant"\]\["name"\]\(area\.a\)/);
   assert.match(q, /"amenity"="fast_food"/);
   assert.doesNotMatch(q, /!"website"/);
-  assert.match(q, /out center tags 2000;/);
+  assert.match(q, /out center tags 300;/);
 });
 
 test('Overpass: usa bbox quando não é relation; nicho inválido é rejeitado', () => {
