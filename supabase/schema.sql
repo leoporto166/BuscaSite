@@ -22,6 +22,7 @@ create table if not exists public.leads (
   has_site    boolean not null default false,
   score       integer not null default 0 check (score between 0 and 100),
   status      text not null default 'novo' check (status in ('novo', 'contatado', 'respondeu', 'fechado', 'descartado')),
+  channel     text check (channel in ('whatsapp', 'instagram', 'email')),
   ai_summary  text,
   ai_offer    text,
   ai_message  text,
@@ -36,6 +37,9 @@ alter table public.leads add constraint leads_source_check check (source in ('os
 alter table public.leads drop constraint if exists leads_source_source_id_key;
 alter table public.leads drop constraint if exists leads_user_source_key;
 alter table public.leads add constraint leads_user_source_key unique (user_id, source, source_id);
+
+-- Por onde o lead foi abordado.
+alter table public.leads add column if not exists channel text check (channel in ('whatsapp', 'instagram', 'email'));
 
 create index if not exists idx_leads_user_status on public.leads (user_id, status);
 create index if not exists idx_leads_user_score on public.leads (user_id, score desc);

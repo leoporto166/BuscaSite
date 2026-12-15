@@ -1,4 +1,4 @@
-import { NICHES, STATUSES, whatsappUrl, toCsv, cacheKey, cleanHandle, normalizeUrl, hasRealSite, computeScore, looksLikeSecretKey, checkLinks } from './js/lib.js';
+import { NICHES, STATUSES, CHANNELS, needsChannel, whatsappUrl, toCsv, cacheKey, cleanHandle, normalizeUrl, hasRealSite, computeScore, looksLikeSecretKey, checkLinks } from './js/lib.js';
 import { createApi } from './js/api.js';
 import { searchOsm } from './js/osm.js';
 import { analyzeText, describe } from './js/analyze.js';
@@ -114,12 +114,31 @@ function start(sb) {
   function row(l) {
     const wa = whatsappUrl(l.phone);
     const site = safeHttp(l.website);
-    const status = h('select', {
-      class: `pill st-${l.status}`, 'aria-label': 'Status',
-      onchange: async (e) => {
-        try { await api.updateLead(l.id, { status: e.target.value }); e.target.className = `pill st-${e.target.value}`; } catch (err) { alert(errText(err)); loadLeads(); }
-      },
-    }, STATUSES.map((s) => h('option', { value: s, selected: s === l.status }, s)));
+    // Status e "por onde" são salvos juntos: sem o canal, o novo status não é gravado.
+    const status = h('select', { class: `pill st-${l.status}`, 'aria-label': 'Status', onchange: save },
+      STATUSES.map((s) => h('option', { value: s, selected: s === l.status }, s)));
+    const channel = h('select', { class: 'pill', 'aria-label': 'Por onde', onchange: save },
+      h('option', { value: '' }, 'Escolher...'),
+      Object.entries(CHANNELS).map(([k, label]) => h('option', { value: k, selected: k === l.channel }, label)));
+    const hint = h('small', { class: 'need-hint', role: 'alert' });
+    function paintChannel() {
+      const required = needsChannel(status.value);
+      const missing = required && !channel.value;
+      status.className = `pill st-${status.value}`;
+      channel.disabled = !required;
+      channel.required = required;
+      channel.classList.toggle('need', missing);
+      hint.textContent = missing && status.value !== l.status ? 'Escolha por onde para salvar' : '';
+    }
+    async function save() {
+      if (!needsChannel(status.value)) channel.value = '';
+      paintChannel();
+      if (needsChannel(status.value) && !channel.value) { channel.focus(); return; }
+      try {
+        Object.assign(l, await api.updateLead(l.id, { status: status.value, channel: channel.value || null }));
+      } catch (err) { alert(errText(err)); loadLeads(); }
+    }
+    paintChannel();
     return h('tr', {},
       h('td', {}, h('b', {}, l.name),
         h('small', {}, [l.category, l.city].filter(Boolean).join(' · ')),
@@ -132,6 +151,7 @@ function start(sb) {
         !l.has_site && h('small', {}, 'sem site próprio')),
       h('td', {}, h('span', { class: `score ${l.score >= 60 ? 'hi' : ''}` }, String(l.score))),
       h('td', {}, status),
+      h('td', {}, channel, hint),
       h('td', {}, h('div', { class: 'actions' },
         wa && h('a', { class: 'btn wa', href: wa, target: '_blank', rel: 'noopener noreferrer' }, 'WhatsApp'),
         h('button', { type: 'button', onclick: () => openApproach(l) }, 'Abordagem'),
@@ -155,7 +175,7 @@ function start(sb) {
 
   $('#export').addEventListener('click', async () => {
     try {
-      const cols = ['name', 'category', 'city', 'address', 'phone', 'instagram', 'website', 'score', 'status', 'source', 'notes', 'ai_message'];
+      const cols = ['name', 'category', 'city', 'address', 'phone', 'instagram', 'website', 'score', 'status', 'channel', 'source', 'notes', 'ai_message'];
       const blob = new Blob([toCsv(await api.listLeads({}), cols)], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = h('a', { href: url, download: 'leads.csv' });

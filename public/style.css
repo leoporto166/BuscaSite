@@ -68,6 +68,8 @@ td small { display: block; color: var(--muted); font-size: 13px; }
 .st-respondeu { background: #DCFCE7; border-color: #BBF7D0; color: #14532D; }
 .st-fechado { background: #CCFBF1; border-color: #99F6E4; color: #134E4A; }
 .st-descartado { background: #EEF0EE; border-color: var(--line); color: #4B5563; }
+.pill.need { border-color: var(--danger); color: var(--danger); }
+.need-hint { color: var(--danger) !important; margin-top: 4px; }
 
 dialog { width: 92vw; max-width: 560px; border: 1px solid var(--line); border-radius: 12px; padding: 24px; box-shadow: 0 12px 32px rgba(0, 0, 0, .18); }
 dialog[open] { display: flex; flex-direction: column; gap: 14px; }
@@ -83,7 +85,7 @@ label.check input { width: auto; margin: 0; }
 .tab.on { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .tab .n { font-size: 12px; background: #EEF0EE; color: #4B5563; border-radius: 99px; padding: 1px 8px; }
 .tab.on .n { background: var(--accent); color: #fff; }
-table { min-width: 760px; }
+table { min-width: 900px; }
 tbody tr:hover { background: #FAFBFA; }
 td:first-child { max-width: 320px; }
 td:first-child b { display: block; margin-bottom: 2px; }

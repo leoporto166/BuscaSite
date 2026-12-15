@@ -2,6 +2,10 @@
 
 export const STATUSES = ['novo', 'contatado', 'respondeu', 'fechado', 'descartado'];
 
+// Por onde o lead foi abordado. Obrigatório em qualquer status diferente de "novo".
+export const CHANNELS = { whatsapp: 'WhatsApp', instagram: 'Instagram', email: 'E-mail' };
+export const needsChannel = (status) => status !== 'novo';
+
 // Nichos: tags do OpenStreetMap.
 export const NICHES = {
   restaurante: { label: 'Restaurante / lanchonete', osm: [['amenity', 'restaurant'], ['amenity', 'fast_food']] },

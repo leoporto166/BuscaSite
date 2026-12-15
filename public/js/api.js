@@ -1,6 +1,6 @@
-import { STATUSES } from './lib.js';
+import { STATUSES, CHANNELS } from './lib.js';
 
-const EDITABLE = ['status', 'notes', 'ai_summary', 'ai_offer', 'ai_message'];
+const EDITABLE = ['status', 'channel', 'notes', 'ai_summary', 'ai_offer', 'ai_message'];
 
 const check = ({ data, error }) => {
   if (error) throw new Error(error.message);
@@ -54,6 +54,7 @@ export function createApi(sb) {
       for (const k of EDITABLE) {
         if (fields[k] === undefined) continue;
         if (k === 'status' && !STATUSES.includes(fields[k])) throw new Error('Status inválido');
+        if (k === 'channel' && fields[k] !== null && !Object.hasOwn(CHANNELS, fields[k])) throw new Error('Canal inválido');
         patch[k] = fields[k] === null ? null : String(fields[k]).slice(0, 4000);
       }
       return check(await sb.from('leads').update(patch).eq('id', id).select('*').maybeSingle());
