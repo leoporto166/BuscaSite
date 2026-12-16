@@ -1,10 +1,14 @@
 import { NICHES, STATUSES, CHANNELS, needsChannel, whatsappUrl, toCsv, cacheKey, cleanHandle, normalizeUrl, hasRealSite, computeScore, looksLikeSecretKey, checkLinks } from './js/lib.js';
 import { createApi } from './js/api.js';
 import { searchOsm } from './js/osm.js';
+import { UFS, findPlace, searchOverture } from './js/places.js';
 import { analyzeText, describe } from './js/analyze.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const OSM_CACHE_DAYS = 7;
+const SEARCH_BATCH = 1000; // máximo de leads novos salvos por clique em Buscar
+const ROWS_STEP = 200; // linhas desenhadas por vez na tabela (milhares de uma vez travam o celular)
+const num = (n) => n.toLocaleString('pt-BR');
 
 // Cria elementos sem innerHTML: dados de terceiros nunca viram HTML.
 function h(tag, props = {}, ...kids) {
@@ -72,7 +76,11 @@ function start(sb) {
   // ----- Leads -----
   let tab = 'ativos';
   let cat = 'Todos';
-  $('#niche').append(...Object.entries(NICHES).map(([k, n]) => h('option', { value: k }, n.label)));
+  $('#niche').append(...Object.entries(NICHES).sort((a, b) => a[1].label.localeCompare(b[1].label, 'pt-BR')).map(([k, n]) => h('option', { value: k }, n.label)));
+  $('#uf').append(...Object.entries(UFS).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([k, name]) => h('option', { value: k }, name)));
+  let shown = ROWS_STEP;
+  let shownFor = '';
+  $('#leads-more').addEventListener('click', () => { shown += ROWS_STEP; loadLeads(); });
 
   const TAB_LABEL = { ativos: 'Ativos', novo: 'Novo', contatado: 'Contatado', respondeu: 'Respondeu', fechado: 'Fechado', descartado: 'Descartado' };
   const SORTS = {
@@ -108,7 +116,11 @@ function start(sb) {
     $('#leads-empty').hidden = leads.length > 0;
     $('#leads-empty').textContent = filtered ? 'Nenhum lead nessa seleção.' : 'Nenhum lead ainda. Use Buscar ou Adicionar manualmente.';
     $('#leads-wrap').hidden = leads.length === 0;
-    $('#leads-body').replaceChildren(...leads.map(row));
+    const view = [cat, tab, filters.q, $('#f-sort').value].join('|');
+    if (view !== shownFor) { shownFor = view; shown = ROWS_STEP; }
+    $('#leads-body').replaceChildren(...leads.slice(0, shown).map(row));
+    $('#leads-more').hidden = leads.length <= shown;
+    $('#leads-more').textContent = `Mostrar mais (${num(leads.length - shown)} restantes)`;
   }
 
   function row(l) {
@@ -222,27 +234,61 @@ function start(sb) {
     try { await api.updateLead(notesLead.id, { notes: $('#nt-text').value }); notesDlg.close(); loadLeads(); } catch (err) { alert(errText(err)); }
   });
 
-  // ----- Buscar (OpenStreetMap, direto do navegador) -----
+  // ----- Buscar: Overture primeiro (base baixada e guardada no computador), OpenStreetMap depois -----
+  async function fromOverture({ niche, city, uf, label }, progress) {
+    progress(`Localizando ${label}...`);
+    const place = await findPlace({ city, uf });
+    if (!place) throw new Error(`Não encontrei "${label}". Confira o nome da cidade e o estado.`);
+    progress('Baixando os dados da região (na primeira vez demora um pouco mais)...');
+    const leads = await searchOverture({ niche, place, city: label });
+    if (leads === null) return 'A base do Overture não está disponível agora.';
+    if (!leads.length) return 'Overture: nenhum negócio sem site desse nicho aqui.';
+    const known = await api.sourceIds('overture', NICHES[niche].label);
+    const fresh = leads.filter((l) => !known.has(l.source_id));
+    if (!fresh.length) return `Overture: os ${num(leads.length)} negócios sem site daqui já estão nos seus Leads.`;
+    const batch = fresh.slice(0, SEARCH_BATCH);
+    let inserted = 0;
+    for (let i = 0; i < batch.length; i += 500) {
+      progress(`Salvando ${num(i)} de ${num(batch.length)}...`);
+      inserted += (await api.insertLeads(batch.slice(i, i + 500))).inserted;
+    }
+    const phones = batch.filter((l) => l.phone).length;
+    const instas = batch.filter((l) => l.instagram).length;
+    const left = fresh.length - batch.length;
+    return `Overture: ${num(inserted)} novos (${num(phones)} com telefone, ${num(instas)} com Instagram).${left ? ` Ainda há ${num(left)}: clique em Buscar de novo para trazer os próximos.` : ''}`;
+  }
+
+  async function fromOsm({ niche, city, uf, label }) {
+    if (!city) return '';
+    const key = cacheKey('osm', niche, label);
+    if (await api.isCached(key, OSM_CACHE_DAYS)) return `OpenStreetMap: já consultado nos últimos ${OSM_CACHE_DAYS} dias.`;
+    const leads = (await searchOsm({ niche, city: `${city}, ${UFS[uf]}` })).map((l) => ({ ...l, city: label }));
+    if (!leads.length) return 'OpenStreetMap: nada a mais.';
+    const { inserted } = await api.insertLeads(leads);
+    await api.markCached(key);
+    return `OpenStreetMap: ${num(inserted)} novos.`;
+  }
+
   $('#search-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
-    const city = String(f.get('city')).trim();
-    const niche = String(f.get('niche'));
+    const uf = String(f.get('uf'));
+    const city = String(f.get('city') || '').trim();
+    const q = { niche: String(f.get('niche')), city, uf, label: city ? `${city}, ${uf}` : UFS[uf] };
     const btn = $('button[type=submit]', e.target);
-    btn.disabled = true; say($('#search-msg'), 'Buscando... pode levar até 40 segundos.');
+    const out = $('#search-msg');
+    btn.disabled = true;
+    const lines = [];
+    let failed = 0;
     try {
-      const key = cacheKey('osm', niche, city);
-      if (await api.isCached(key, OSM_CACHE_DAYS)) {
-        say($('#search-msg'), `Essa busca já foi feita nos últimos ${OSM_CACHE_DAYS} dias. Veja os resultados na aba Leads.`);
-        return;
-      }
-      const leads = await searchOsm({ niche, city });
-      const { inserted, existing } = await api.insertLeads(leads);
-      if (leads.length) await api.markCached(key);
-      say($('#search-msg'), leads.length
-        ? `${inserted} novos, ${existing} já existentes (${leads.length} sem site no mapa; use Conferir para confirmar). Veja na aba Leads.`
-        : 'Nenhum negócio sem site encontrado nessa região. Tente outro bairro ou o modo manual.');
-    } catch (err) { say($('#search-msg'), errText(err), 'err'); } finally { btn.disabled = false; }
+      lines.push(await fromOverture(q, (t) => say(out, t)));
+    } catch (err) { failed++; lines.push(`Overture: ${errText(err)}`); }
+    if (city) {
+      say(out, [...lines, 'Conferindo também no OpenStreetMap...'].join(' '));
+      try { lines.push(await fromOsm(q)); } catch (err) { failed++; lines.push(`OpenStreetMap: ${errText(err)}`); }
+    }
+    say(out, lines.filter(Boolean).join(' '), failed && failed === (city ? 2 : 1) ? 'err' : '');
+    btn.disabled = false;
   });
 
   // ----- Manual (análise local, sem IA) -----

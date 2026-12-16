@@ -111,3 +111,5 @@ td div + div { margin-top: 2px; }
 .cat .n { font-size: 12px; background: #EEF0EE; color: #4B5563; border-radius: 99px; padding: 1px 8px; }
 .cat.on .n { background: var(--accent); color: #fff; }
 .note { margin: 0 0 12px; padding: 10px 14px; background: var(--accent-bg); border-radius: 10px; font-size: 14px; color: #14532D; }
+
+.more-rows { margin: 12px auto 0; display: flex; }

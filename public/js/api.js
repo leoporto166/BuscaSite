@@ -41,12 +41,30 @@ export function createApi(sb) {
     },
 
     async listLeads({ status, q, category } = {}) {
-      let query = sb.from('leads').select('*').order('score', { ascending: false }).order('id', { ascending: false }).limit(500);
-      if (status && STATUSES.includes(status)) query = query.eq('status', status);
-      if (category) query = query.eq('category', category);
       const term = q ? safeLike(q) : '';
-      if (term) query = query.or(['name', 'address', 'category', 'instagram'].map((c) => `${c}.ilike.%${term}%`).join(','));
-      return check(await query);
+      // O Supabase devolve no máximo 1000 linhas por consulta: busca em páginas (teto de 20 mil leads).
+      const PAGE = 1000;
+      const all = [];
+      for (let from = 0; from < 20000; from += PAGE) {
+        let query = sb.from('leads').select('*').order('score', { ascending: false }).order('id', { ascending: false }).range(from, from + PAGE - 1);
+        if (status && STATUSES.includes(status)) query = query.eq('status', status);
+        if (category) query = query.eq('category', category);
+        if (term) query = query.or(['name', 'address', 'category', 'instagram'].map((c) => `${c}.ilike.%${term}%`).join(','));
+        const rows = check(await query);
+        all.push(...rows);
+        if (rows.length < PAGE) break;
+      }
+      return all;
+    },
+
+    // IDs já salvos de uma fonte e categoria: deixa a busca trazer só os próximos.
+    async sourceIds(source, category) {
+      const ids = new Set();
+      for (let from = 0; ; from += 1000) {
+        const rows = check(await sb.from('leads').select('source_id').eq('source', source).eq('category', category).order('id').range(from, from + 999));
+        for (const r of rows) ids.add(r.source_id);
+        if (rows.length < 1000) return ids;
+      }
     },
 
     async updateLead(id, fields) {

@@ -5,3 +5,7 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
+
+# Base do Overture (gerada por npm run dados; no site publicado, pelo GitHub Actions)
+dados/
+public/data/

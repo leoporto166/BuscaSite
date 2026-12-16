@@ -66,19 +66,21 @@
             <tbody id="leads-body"></tbody>
           </table>
         </div>
+        <button id="leads-more" class="more-rows" type="button" hidden></button>
       </section>
 
       <!-- Buscar -->
       <section id="route-buscar" hidden>
         <h1>Busca automática</h1>
         <form id="search-form" class="card">
-          <label>Cidade, estado <input name="city" required minlength="2" maxlength="100" placeholder="Ex.: Goiânia, Goiás"></label>
+          <label>Estado <select name="uf" id="uf" required><option value="">Escolha o estado...</option></select></label>
+          <label>Cidade ou bairro <input name="city" maxlength="100" placeholder="Ex.: Goiânia (em branco = o estado todo)"></label>
           <label>Nicho <select name="niche" id="niche" required></select></label>
-          <div class="info">Fonte: OpenStreetMap (gratuito, sem chave)</div>
+          <div class="info">Fontes gratuitas: primeiro o Overture Maps, depois o OpenStreetMap</div>
           <button class="primary" type="submit">Buscar</button>
           <p id="search-msg" class="msg" role="status"></p>
         </form>
-        <p class="hint wide">A cobertura de lojas pequenas no OpenStreetMap varia por região. Se vier pouco resultado, use "Adicionar manualmente" com o @ e a bio da loja. Buscas repetidas (mesmo nicho e cidade) são reaproveitadas por 7 dias para não sobrecarregar o serviço.</p>
+        <p class="hint wide">Cada busca salva até 1.000 negócios novos, começando pelos que têm telefone. Se houver mais, é só clicar em Buscar de novo. "Sem site" quer dizer sem site cadastrado nessas bases: use "Conferir no Google" antes de abordar.</p>
       </section>
 
       <!-- Manual -->

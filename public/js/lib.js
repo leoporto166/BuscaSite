@@ -6,30 +6,7 @@ export const STATUSES = ['novo', 'contatado', 'respondeu', 'fechado', 'descartad
 export const CHANNELS = { whatsapp: 'WhatsApp', instagram: 'Instagram', email: 'E-mail' };
 export const needsChannel = (status) => status !== 'novo';
 
-// Nichos: tags do OpenStreetMap.
-export const NICHES = {
-  restaurante: { label: 'Restaurante / lanchonete', osm: [['amenity', 'restaurant'], ['amenity', 'fast_food']] },
-  cafe_bar: { label: 'Café / bar / sorveteria', osm: [['amenity', 'cafe'], ['amenity', 'bar'], ['amenity', 'pub'], ['amenity', 'ice_cream']] },
-  roupas: { label: 'Loja de roupas', osm: [['shop', 'clothes'], ['shop', 'boutique'], ['shop', 'fashion']] },
-  calcados: { label: 'Calçados / bolsas / joias', osm: [['shop', 'shoes'], ['shop', 'bag'], ['shop', 'jewelry']] },
-  barbearia_salao: { label: 'Barbearia / salão', osm: [['shop', 'hairdresser'], ['shop', 'beauty']] },
-  estetica: { label: 'Estética / massagem / tatuagem', osm: [['shop', 'massage'], ['shop', 'tattoo'], ['shop', 'cosmetics']] },
-  mercado: { label: 'Mercado / mercearia', osm: [['shop', 'supermarket'], ['shop', 'convenience']] },
-  acougue: { label: 'Açougue / hortifrúti', osm: [['shop', 'butcher'], ['shop', 'greengrocer']] },
-  padaria: { label: 'Padaria / confeitaria', osm: [['shop', 'bakery'], ['shop', 'pastry']] },
-  farmacia: { label: 'Farmácia', osm: [['amenity', 'pharmacy']] },
-  saude: { label: 'Clínica / dentista', osm: [['amenity', 'dentist'], ['amenity', 'clinic'], ['amenity', 'doctors']] },
-  academia: { label: 'Academia', osm: [['leisure', 'fitness_centre']] },
-  pet: { label: 'Pet shop / veterinário', osm: [['shop', 'pet'], ['amenity', 'veterinary']] },
-  oficina: { label: 'Oficina mecânica', osm: [['shop', 'car_repair']] },
-  eletronicos: { label: 'Eletrônicos / celulares', osm: [['shop', 'electronics'], ['shop', 'mobile_phone'], ['shop', 'computer']] },
-  construcao: { label: 'Material de construção', osm: [['shop', 'hardware'], ['shop', 'doityourself']] },
-  floricultura: { label: 'Floricultura / presentes', osm: [['shop', 'florist'], ['shop', 'gift']] },
-  escola: { label: 'Escola de cursos / idiomas', osm: [['amenity', 'language_school'], ['amenity', 'driving_school'], ['amenity', 'music_school']] },
-  imobiliaria: { label: 'Imobiliária', osm: [['office', 'estate_agent']] },
-  escritorio: { label: 'Advocacia / contabilidade', osm: [['office', 'lawyer'], ['office', 'accountant']] },
-  hotel: { label: 'Hotel / pousada', osm: [['tourism', 'hotel'], ['tourism', 'guest_house'], ['tourism', 'hostel']] },
-};
+export { NICHES } from './niches.js';
 
 const SOCIAL_HOSTS = [
   'instagram.com', 'facebook.com', 'fb.com', 'fb.me', 'linktr.ee', 'wa.me', 'whatsapp.com',

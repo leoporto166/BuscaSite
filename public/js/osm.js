@@ -104,20 +104,12 @@ async function overpass(query, fetchFn) {
 }
 
 // Plano B: o Nominatim (mais estável) entende "tipo de lugar in cidade", mas devolve no máximo 40 por consulta.
-const NOMINATIM_PHRASES = {
-  restaurante: ['restaurant', 'fast food'], cafe_bar: ['cafe', 'bar', 'ice cream'], roupas: ['clothes shop', 'boutique'],
-  calcados: ['shoe shop', 'jewelry shop'], barbearia_salao: ['hairdresser', 'beauty salon'], estetica: ['massage', 'tattoo'],
-  mercado: ['supermarket', 'convenience store'], acougue: ['butcher', 'greengrocer'], padaria: ['bakery'], farmacia: ['pharmacy'],
-  saude: ['dentist', 'clinic'], academia: ['gym'], pet: ['pet shop', 'veterinary'], oficina: ['car repair'],
-  eletronicos: ['electronics shop', 'mobile phone shop'], construcao: ['hardware store'], floricultura: ['florist', 'gift shop'],
-  escola: ['language school', 'driving school'], imobiliaria: ['estate agent'], escritorio: ['lawyer', 'accountant'], hotel: ['hotel', 'guest house'],
-};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function searchNominatim({ niche, city, fetchFn = fetch, pause = 1100 }) {
   const seen = new Map();
   let i = 0;
-  for (const phrase of NOMINATIM_PHRASES[niche] || []) {
+  for (const phrase of NICHES[niche]?.frases || []) {
     if (i++) await sleep(pause); // política do Nominatim: no máx. 1 consulta por segundo
     const url = `${NOMINATIM}?${new URLSearchParams({ q: `${phrase} in ${city}`, format: 'jsonv2', limit: '40', countrycodes: 'br', extratags: '1', addressdetails: '1' })}`;
     let res;

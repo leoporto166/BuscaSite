@@ -7,12 +7,15 @@
   "scripts": {
     "test": "node --test",
     "check": "node scripts/check-secrets.mjs",
-    "vendor": "node scripts/vendor.mjs"
+    "vendor": "node scripts/vendor.mjs",
+    "importar": "node scripts/import-overture.mjs",
+    "dados": "node scripts/gerar-dados.mjs"
   },
   "engines": {
     "node": ">=20"
   },
   "devDependencies": {
-    "@supabase/supabase-js": "^2.120.0"
+    "@supabase/supabase-js": "^2.120.0",
+    "@duckdb/node-api": "^2.0.1-r.1"
   }
 }

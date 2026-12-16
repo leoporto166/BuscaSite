@@ -17,7 +17,7 @@ create table if not exists public.leads (
   phone       text,
   website     text,
   instagram   text,
-  source      text not null check (source in ('osm', 'manual')),
+  source      text not null check (source in ('osm', 'manual', 'overture')),
   source_id   text not null,
   has_site    boolean not null default false,
   score       integer not null default 0 check (score between 0 and 100),
@@ -33,7 +33,7 @@ create table if not exists public.leads (
 -- Migração da versão antiga (tabela já existia sem user_id e permitia source 'google').
 alter table public.leads add column if not exists user_id uuid not null default auth.uid() references auth.users (id) on delete cascade;
 alter table public.leads drop constraint if exists leads_source_check;
-alter table public.leads add constraint leads_source_check check (source in ('osm', 'manual'));
+alter table public.leads add constraint leads_source_check check (source in ('osm', 'manual', 'overture'));
 alter table public.leads drop constraint if exists leads_source_source_id_key;
 alter table public.leads drop constraint if exists leads_user_source_key;
 alter table public.leads add constraint leads_user_source_key unique (user_id, source, source_id);

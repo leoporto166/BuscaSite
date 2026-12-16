@@ -6,9 +6,19 @@ Encontra negócios locais **sem site** (ou só com Instagram/Linktree/WhatsApp) 
 Não existe servidor próprio e **nenhum segredo fica no código**.
 
 ## O que faz
-- **Buscar (OpenStreetMap, grátis):** cidade + nicho → lista negócios que não têm `website` cadastrado. A consulta sai direto do seu navegador.
+- **Buscar (grátis):** estado + cidade + nicho → lista negócios sem site cadastrado, com telefone e Instagram quando existem (Overture Maps + OpenStreetMap).
 - **Adicionar manualmente:** cole @, bio, link e telefone de uma loja. O app **não acessa o Instagram**; lê só o texto colado, extrai os contatos e diz se o link é um site de verdade ou só Linktree/WhatsApp/rede social.
 - **Leads:** filtros, status (novo, contatado, respondeu, fechado, descartado), notas, link de WhatsApp, mensagem-modelo e exportação CSV.
+
+## Como funciona a busca
+Escolha **estado, cidade e nicho** e clique em **Buscar**. Não precisa de terminal.
+
+1. **Overture Maps** (base aberta e gratuita): o site baixa só os arquivos da região pesquisada, guarda no navegador e filtra pelo contorno da cidade. Salva até 1.000 negócios sem site por clique, começando pelos que têm telefone; clique de novo para trazer os próximos.
+2. **OpenStreetMap**: roda em seguida e acrescenta o que tiver.
+
+Os arquivos em `public/data/` não ficam no Git. No site publicado, o GitHub Actions baixa o Brasil e gera tudo a cada push na `main` e todo dia 25. Para testar no seu PC, gere uma vez com `npm install` e `npm run dados` (uns 300 MB de download, alguns minutos); `npm run dados -- --atualizar` baixa a versão mais nova.
+
+Banco criado antes desta versão: rode de novo o `supabase/schema.sql` (ou só as duas linhas de `leads_source_check`) para aceitar `source = 'overture'`.
 
 ## Segurança (por que o repositório pode ser público)
 - No código só existem a **URL do projeto** e a chave **publishable** do Supabase, feitas para serem públicas.
