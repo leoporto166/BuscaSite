@@ -67,6 +67,7 @@ td small { display: block; color: var(--muted); font-size: 13px; }
 .st-contatado { background: #FEF3C7; border-color: #FDE68A; color: #78350F; }
 .st-respondeu { background: #DCFCE7; border-color: #BBF7D0; color: #14532D; }
 .st-fechado { background: #CCFBF1; border-color: #99F6E4; color: #134E4A; }
+.st-sem_contato { background: #FDE8E8; border-color: #F8C8C8; color: #7F1D1D; }
 .st-descartado { background: #EEF0EE; border-color: var(--line); color: #4B5563; }
 .pill.need { border-color: var(--danger); color: var(--danger); }
 .need-hint { color: var(--danger) !important; margin-top: 4px; }

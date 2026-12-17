@@ -1,4 +1,4 @@
-import { NICHES, STATUSES, CHANNELS, needsChannel, whatsappUrl, toCsv, cacheKey, cleanHandle, normalizeUrl, hasRealSite, computeScore, looksLikeSecretKey, checkLinks } from './js/lib.js';
+import { NICHES, VIEW_STATUSES, viewStatus, isActive, statusPatch, cleanNotes, CHANNELS, needsChannel, whatsappUrl, toCsv, cacheKey, cleanHandle, normalizeUrl, hasRealSite, computeScore, looksLikeSecretKey, checkLinks } from './js/lib.js';
 import { createApi } from './js/api.js';
 import { searchOsm } from './js/osm.js';
 import { UFS, findPlace, searchOverture } from './js/places.js';
@@ -82,7 +82,7 @@ function start(sb) {
   let shownFor = '';
   $('#leads-more').addEventListener('click', () => { shown += ROWS_STEP; loadLeads(); });
 
-  const TAB_LABEL = { ativos: 'Ativos', novo: 'Novo', contatado: 'Contatado', respondeu: 'Respondeu', fechado: 'Fechado', descartado: 'Descartado' };
+  const TAB_LABEL = { ativos: 'Ativos', novo: 'Novo', sem_contato: 'Sem contato', contatado: 'Contatado', respondeu: 'Respondeu', fechado: 'Fechado', descartado: 'Descartado' };
   const SORTS = {
     score: (x, y) => y.score - x.score || y.id - x.id,
     recent: (x, y) => y.id - x.id,
@@ -90,7 +90,7 @@ function start(sb) {
   };
 
   function paintTabs(all, scope) {
-    const count = (list, k) => (k === 'ativos' ? list.filter((l) => l.status !== 'descartado').length : list.filter((l) => l.status === k).length);
+    const count = (list, k) => (k === 'ativos' ? list.filter(isActive).length : list.filter((l) => viewStatus(l) === k).length);
     const cats = ['Todos', ...[...new Set(all.map((l) => l.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'))];
     $('#cat-tabs').replaceChildren(...cats.map((c) => h('button', {
       type: 'button', role: 'tab', class: `cat${c === cat ? ' on' : ''}`, 'aria-selected': String(c === cat),
@@ -111,7 +111,7 @@ function start(sb) {
     if (cat !== 'Todos' && !all.some((l) => l.category === cat)) cat = 'Todos';
     const scope = cat === 'Todos' ? all : all.filter((l) => l.category === cat);
     paintTabs(all, scope);
-    const leads = scope.filter((l) => (tab === 'ativos' ? l.status !== 'descartado' : l.status === tab)).sort(SORTS[$('#f-sort').value] || SORTS.score);
+    const leads = scope.filter((l) => (tab === 'ativos' ? isActive(l) : viewStatus(l) === tab)).sort(SORTS[$('#f-sort').value] || SORTS.score);
     const filtered = Boolean(filters.q || cat !== 'Todos' || tab !== 'ativos');
     $('#leads-empty').hidden = leads.length > 0;
     $('#leads-empty').textContent = filtered ? 'Nenhum lead nessa seleção.' : 'Nenhum lead ainda. Use Buscar ou Adicionar manualmente.';
@@ -127,8 +127,8 @@ function start(sb) {
     const wa = whatsappUrl(l.phone);
     const site = safeHttp(l.website);
     // Status e "por onde" são salvos juntos: sem o canal, o novo status não é gravado.
-    const status = h('select', { class: `pill st-${l.status}`, 'aria-label': 'Status', onchange: save },
-      STATUSES.map((s) => h('option', { value: s, selected: s === l.status }, s)));
+    const status = h('select', { class: `pill st-${viewStatus(l)}`, 'aria-label': 'Status', onchange: save },
+      VIEW_STATUSES.map((s) => h('option', { value: s, selected: s === viewStatus(l) }, s === 'sem_contato' ? 'sem contato' : s)));
     const channel = h('select', { class: 'pill', 'aria-label': 'Por onde', onchange: save },
       h('option', { value: '' }, 'Escolher...'),
       Object.entries(CHANNELS).map(([k, label]) => h('option', { value: k, selected: k === l.channel }, label)));
@@ -140,14 +140,16 @@ function start(sb) {
       channel.disabled = !required;
       channel.required = required;
       channel.classList.toggle('need', missing);
-      hint.textContent = missing && status.value !== l.status ? 'Escolha por onde para salvar' : '';
+      hint.textContent = missing && status.value !== viewStatus(l) ? 'Escolha por onde para salvar' : '';
     }
     async function save() {
       if (!needsChannel(status.value)) channel.value = '';
       paintChannel();
       if (needsChannel(status.value) && !channel.value) { channel.focus(); return; }
       try {
-        Object.assign(l, await api.updateLead(l.id, { status: status.value, channel: channel.value || null }));
+        const before = viewStatus(l);
+        Object.assign(l, await api.updateLead(l.id, statusPatch(status.value, channel.value, l.notes)));
+        if ((before === 'sem_contato') !== (status.value === 'sem_contato')) loadLeads();
       } catch (err) { alert(errText(err)); loadLeads(); }
     }
     paintChannel();
@@ -155,7 +157,7 @@ function start(sb) {
       h('td', {}, h('b', {}, l.name),
         h('small', {}, [l.category, l.city].filter(Boolean).join(' · ')),
         l.address && h('small', {}, l.address),
-        l.notes && h('small', {}, `📝 ${l.notes}`)),
+        cleanNotes(l.notes) && h('small', {}, `📝 ${cleanNotes(l.notes)}`)),
       h('td', {}, l.phone && h('div', {}, l.phone),
         l.instagram && h('div', {}, h('a', { href: `https://instagram.com/${encodeURIComponent(l.instagram)}`, target: '_blank', rel: 'noopener noreferrer' }, `@${l.instagram}`)),
         site && h('div', {}, h('a', { href: site, target: '_blank', rel: 'noopener noreferrer' }, 'link')),
@@ -188,7 +190,7 @@ function start(sb) {
   $('#export').addEventListener('click', async () => {
     try {
       const cols = ['name', 'category', 'city', 'address', 'phone', 'instagram', 'website', 'score', 'status', 'channel', 'source', 'notes', 'ai_message'];
-      const blob = new Blob([toCsv(await api.listLeads({}), cols)], { type: 'text/csv;charset=utf-8' });
+      const blob = new Blob([toCsv((await api.listLeads({})).map((l) => ({ ...l, status: viewStatus(l), notes: cleanNotes(l.notes) })), cols)], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = h('a', { href: url, download: 'leads.csv' });
       document.body.append(a); a.click(); a.remove();
@@ -228,10 +230,10 @@ function start(sb) {
   // ----- Notas -----
   const notesDlg = $('#notes-dialog');
   let notesLead = null;
-  function openNotes(l) { notesLead = l; $('#nt-text').value = l.notes || ''; notesDlg.showModal(); }
+  function openNotes(l) { notesLead = l; $('#nt-text').value = cleanNotes(l.notes); notesDlg.showModal(); }
   $('#nt-close').addEventListener('click', () => notesDlg.close());
   $('#nt-save').addEventListener('click', async () => {
-    try { await api.updateLead(notesLead.id, { notes: $('#nt-text').value }); notesDlg.close(); loadLeads(); } catch (err) { alert(errText(err)); }
+    try { await api.updateLead(notesLead.id, { notes: statusPatch(viewStatus(notesLead), notesLead.channel, $('#nt-text').value).notes }); notesDlg.close(); loadLeads(); } catch (err) { alert(errText(err)); }
   });
 
   // ----- Buscar: Overture primeiro (base baixada e guardada no computador), OpenStreetMap depois -----

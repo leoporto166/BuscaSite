@@ -4,7 +4,21 @@ export const STATUSES = ['novo', 'contatado', 'respondeu', 'fechado', 'descartad
 
 // Por onde o lead foi abordado. Obrigatório em qualquer status diferente de "novo".
 export const CHANNELS = { whatsapp: 'WhatsApp', instagram: 'Instagram', email: 'E-mail' };
-export const needsChannel = (status) => status !== 'novo';
+export const needsChannel = (status) => status !== 'novo' && status !== 'sem_contato';
+
+// "Sem contato" (nem WhatsApp nem Instagram) é guardado como status "novo" + uma marca nas notas,
+// porque o banco só aceita os cinco status de STATUSES.
+export const VIEW_STATUSES = ['novo', 'sem_contato', 'contatado', 'respondeu', 'fechado', 'descartado'];
+const NO_CONTACT_TAG = '#sem-contato';
+const hasNoContactTag = (notes) => String(notes || '').includes(NO_CONTACT_TAG);
+export const cleanNotes = (notes) => String(notes || '').split(NO_CONTACT_TAG).join('').replace(/^[\s|]+|[\s|]+$/g, '');
+export const viewStatus = (l) => (l.status === 'novo' && hasNoContactTag(l.notes) ? 'sem_contato' : l.status);
+export const isActive = (l) => !['descartado', 'sem_contato'].includes(viewStatus(l));
+export function statusPatch(view, channel, notes) {
+  const clean = cleanNotes(notes);
+  if (view === 'sem_contato') return { status: 'novo', channel: null, notes: [NO_CONTACT_TAG, clean].filter(Boolean).join(' ') };
+  return { status: view, channel: channel || null, notes: clean || null };
+}
 
 export { NICHES } from './niches.js';
 

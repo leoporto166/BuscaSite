@@ -73,6 +73,19 @@ test('checkLinks: gera buscas do Google com o nome codificado', () => {
 
 import { isClosed, isChain } from '../public/js/lib.js';
 
+test('sem contato: vai e volta sem perder as notas', async () => {
+  const { viewStatus, statusPatch, isActive, cleanNotes } = await import('../public/js/lib.js');
+  const lead = { status: 'novo', notes: 'ligar de tarde' };
+  const semContato = { ...lead, ...statusPatch('sem_contato', null, lead.notes) };
+  assert.equal(semContato.status, 'novo');
+  assert.equal(viewStatus(semContato), 'sem_contato');
+  assert.equal(isActive(semContato), false);
+  assert.equal(cleanNotes(semContato.notes), 'ligar de tarde');
+  const volta = { ...semContato, ...statusPatch('contatado', 'whatsapp', semContato.notes) };
+  assert.deepEqual(volta, { status: 'contatado', channel: 'whatsapp', notes: 'ligar de tarde' });
+  assert.equal(statusPatch('novo', null, '#sem-contato').notes, null);
+});
+
 test('isClosed: reconhece fechados e não descarta abertos', () => {
   assert.equal(isClosed({ name: 'X', opening_hours: 'off' }), true);
   assert.equal(isClosed({ name: 'X', 'disused:amenity': 'restaurant' }), true);

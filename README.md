@@ -8,7 +8,7 @@ Não existe servidor próprio e **nenhum segredo fica no código**.
 ## O que faz
 - **Buscar (grátis):** estado + cidade + nicho → lista negócios sem site cadastrado, com telefone e Instagram quando existem (Overture Maps + OpenStreetMap).
 - **Adicionar manualmente:** cole @, bio, link e telefone de uma loja. O app **não acessa o Instagram**; lê só o texto colado, extrai os contatos e diz se o link é um site de verdade ou só Linktree/WhatsApp/rede social.
-- **Leads:** filtros, status (novo, contatado, respondeu, fechado, descartado), notas, link de WhatsApp, mensagem-modelo e exportação CSV.
+- **Leads:** filtros, status (novo, sem contato, contatado, respondeu, fechado, descartado), notas, link de WhatsApp, mensagem-modelo e exportação CSV.
 
 ## Como funciona a busca
 Escolha **estado, cidade e nicho** e clique em **Buscar**. Não precisa de terminal.
