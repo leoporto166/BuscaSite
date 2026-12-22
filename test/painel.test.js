@@ -20,6 +20,11 @@ test('filtro de período só pega quem tem data; canal vazio vira "sem"', () => 
   assert.equal(K.resumo(K.filtrar(gs, { canal: 'sem' })).chamados, 1);
 });
 
+test('a mesma cidade escrita de jeitos diferentes vira uma linha', () => {
+  const l = K.porChave(K.juntarCidades([['Goiania, GO', 58], ['Goiânia, GO', 97], ['Goiânia, Goiás', 52], ['São Paulo, SP', 1], ['Setor Bueno, Goiânia', 2], [null, 3]].map(([cidade, n]) => g('aguardando', n, { cidade }))), 'cidade');
+  assert.deepEqual(l.map((x) => [x.nome, x.chamados]), [['Goiânia, GO', 207], ['', 3], ['Setor Bueno, Goiânia', 2], ['São Paulo, SP', 1]]);
+});
+
 test('série por dia e por semana não perde ninguém', () => {
   const gs = [g('aguardando', 2, { chamado: '2026-01-01' }), g('aguardando', 3, { chamado: '2026-04-30' })];
   assert.equal(K.serie(gs, 'chamado', '2026-01-01', '2026-01-03').length, 3);

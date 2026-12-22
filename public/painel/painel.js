@@ -49,6 +49,7 @@ async function carregar() {
     await dados.gerarLancamentos();
     const [funil, descartados, clientes, cobrancas, gastos, fixos] = await Promise.all([dados.funil(), dados.descartados(), dados.clientes(), dados.cobrancas(), dados.gastos(), dados.gastosFixos()]);
     if (vez !== carga || !usuario) return;
+    funil.grupos = K.juntarCidades(funil.grupos);
     Object.assign(st, { funil, descartados, clientes, cobrancas, gastos, fixos });
     desenhar();
   } catch (e) {

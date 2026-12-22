@@ -36,6 +36,27 @@ export function resumo(grupos) {
   return r;
 }
 
+// A mesma cidade pode ter sido salva como "Goiânia, GO", "Goiania, GO" ou "Goiânia, Goiás". Aqui viram uma só.
+const ESTADOS = { acre: 'AC', alagoas: 'AL', amapa: 'AP', amazonas: 'AM', bahia: 'BA', ceara: 'CE', 'distrito federal': 'DF', 'espirito santo': 'ES', goias: 'GO', maranhao: 'MA', 'mato grosso': 'MT', 'mato grosso do sul': 'MS', 'minas gerais': 'MG', para: 'PA', paraiba: 'PB', parana: 'PR', pernambuco: 'PE', piaui: 'PI', 'rio de janeiro': 'RJ', 'rio grande do norte': 'RN', 'rio grande do sul': 'RS', rondonia: 'RO', roraima: 'RR', 'santa catarina': 'SC', 'sao paulo': 'SP', sergipe: 'SE', tocantins: 'TO' };
+const semAcento = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+export function juntarCidades(grupos) {
+  const nomes = new Map();
+  const partes = (cidade) => {
+    const p = cidade.split(',').map((x) => x.trim()).filter(Boolean);
+    const uf = p.length > 1 && ESTADOS[semAcento(p.at(-1))];
+    if (uf) p[p.length - 1] = uf;
+    const nome = p.join(', ');
+    return { nome, chave: semAcento(nome) };
+  };
+  const acentos = (t) => t.normalize('NFD').length - t.length;
+  for (const g of grupos) {
+    if (!g.cidade) continue;
+    const { nome, chave } = partes(g.cidade); const atual = nomes.get(chave);
+    if (!atual || acentos(nome) > acentos(atual)) nomes.set(chave, nome);
+  }
+  return grupos.map((g) => (g.cidade ? { ...g, cidade: nomes.get(partes(g.cidade).chave) } : g));
+}
+
 export function porChave(grupos, chave) {
   const m = new Map();
   for (const g of grupos) { const k = g[chave] || ''; if (!m.has(k)) m.set(k, []); m.get(k).push(g); }
