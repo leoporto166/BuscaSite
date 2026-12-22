@@ -2,7 +2,7 @@ import * as K from './js/calculos.js';
 import { $, h, erroTexto, avisar, vazio, medidor, barraDividida, graficoLinha, rosca, colunasDuplas, abrirJanela, campo, escolha } from './js/ui.js';
 import { criarDados } from './js/dados.js';
 
-const CANAIS = { whatsapp: ['WhatsApp', 'verde'], instagram: ['Instagram', 'ocre'], email: ['E-mail', 'lima'], sem: ['Sem canal', 'cinza'] };
+const CANAIS = { whatsapp: ['WhatsApp', 'verde'], instagram: ['Instagram', 'azul'], email: ['E-mail', 'marinho'], sem: ['Sem canal', 'cinza'] };
 const FORMAS = { pix: 'Pix', cartao: 'Cartão', dinheiro: 'Dinheiro', boleto: 'Boleto', transferencia: 'Transferência', outro: 'Outro' };
 const SITUACOES = { ativo: 'Ativo', pausado: 'Pausado', encerrado: 'Encerrado' };
 const CATEGORIAS = { dominio: 'Domínio', hospedagem: 'Hospedagem', ferramentas: 'Ferramentas e assinaturas', anuncios: 'Anúncios', equipamento: 'Equipamento', impostos: 'Impostos e taxas', outro: 'Outro' };
@@ -109,13 +109,13 @@ function telaGeral() {
   const cartoes = h('div', { class: 'numeros' },
     cartaoNumero({ nome: 'Chamados', valor: r.chamados.toLocaleString('pt-BR'), escuro: true, barra: medidor(r.responderam, r.chamados, 'claro'), conta: `${r.responderam} responderam e ${r.aguardando} ainda não` }),
     cartaoNumero({ nome: 'Responderam', valor: K.pctTexto(r.responderam, r.chamados), barra: medidor(r.responderam, r.chamados), conta: `${r.responderam} de ${r.chamados} chamados` }),
-    cartaoNumero({ nome: 'Recusaram', valor: K.pctTexto(r.recusou, r.responderam), barra: medidor(r.recusou, r.responderam, 'ocre'), conta: `${r.recusou} de ${r.responderam} que responderam`, extra: `${K.pctTexto(r.recusou, r.chamados)} de todos os chamados` }),
+    cartaoNumero({ nome: 'Recusaram', valor: K.pctTexto(r.recusou, r.responderam), barra: medidor(r.recusou, r.responderam, 'marinho'), conta: `${r.recusou} de ${r.responderam} que responderam`, extra: `${K.pctTexto(r.recusou, r.chamados)} de todos os chamados` }),
     cartaoNumero({ nome: 'Fecharam', valor: K.pctTexto(r.fechou, r.responderam), barra: medidor(r.fechou, r.responderam), conta: `${r.fechou} de ${r.responderam} que responderam`, extra: `${K.pctTexto(r.fechou, r.chamados)} de todos os chamados` }));
 
   const fim = [
     { nome: 'Fecharam', n: r.fechou, cor: 'verde', frase: ['fechou', 'fecharam'] },
-    { nome: 'Ainda em conversa', n: r.conversando, cor: 'lima', frase: ['segue em conversa', 'seguem em conversa'] },
-    { nome: 'Recusaram', n: r.recusou, cor: 'ocre', frase: ['recusou', 'recusaram'] },
+    { nome: 'Ainda em conversa', n: r.conversando, cor: 'azul', frase: ['segue em conversa', 'seguem em conversa'] },
+    { nome: 'Recusaram', n: r.recusou, cor: 'marinho', frase: ['recusou', 'recusaram'] },
   ];
   const passo = (n, titulo, numero, texto, extra) => h('li', {}, h('span', { class: 'passo' }, String(n)), h('div', { class: 'passo-corpo' }, h('div', { class: 'passo-topo' }, h('h3', {}, titulo), h('b', {}, numero)), extra, h('p', {}, texto)));
   const caminho = bloco('O caminho de quem você chama', 'Leia de cima para baixo: cada passo é uma parte do anterior.', h('ol', { class: 'caminho' },
@@ -227,7 +227,7 @@ function telaFinancas() {
     faixaTotal(), escolherMes(),
     h('div', { class: 'numeros' },
       cartaoNumero({ nome: 'Recebido no mês', valor: K.reais(f.recebido), escuro: true, barra: medidor(f.recebido, f.recebido + f.aReceber, 'claro'), conta: plural(f.nRecebidas, 'pagamento que já entrou', 'pagamentos que já entraram') }),
-      cartaoNumero({ nome: 'Ainda vai entrar no mês', valor: K.reais(f.aReceber), barra: medidor(f.aReceber, f.recebido + f.aReceber, 'lima'), conta: plural(f.nAReceber, 'cobrança que ainda não venceu', 'cobranças que ainda não venceram') }),
+      cartaoNumero({ nome: 'Ainda vai entrar no mês', valor: K.reais(f.aReceber), barra: medidor(f.aReceber, f.recebido + f.aReceber, 'azul'), conta: plural(f.nAReceber, 'cobrança que ainda não venceu', 'cobranças que ainda não venceram') }),
       cartaoNumero({ nome: 'Atrasado', valor: K.reais(f.atrasado), alerta: f.atrasado > 0, conta: f.nAtrasadas ? plural(f.nAtrasadas, 'cobrança vencida sem pagamento', 'cobranças vencidas sem pagamento') : 'Ninguém está devendo', extra: 'Soma todos os meses' }),
       cartaoNumero({ nome: 'Entra todo mês', valor: K.reais(f.recorrente), conta: `Mensalidade de ${plural(f.nRecorrentes, 'cliente ativo', 'clientes ativos')}`, extra: `${K.reais(f.recorrente * 12)} em um ano, se ninguém sair` })),
     blocoMeses(),
@@ -425,7 +425,7 @@ function telaGastos() {
   return [cabeca, faixaTotal(), escolherMes(),
     h('div', { class: 'numeros' },
       cartaoNumero({ nome: 'Pago no mês', valor: K.reais(r.pago), escuro: true, barra: medidor(r.pago, r.pago + r.aPagar, 'claro'), conta: plural(r.nPagos, 'gasto já pago', 'gastos já pagos') }),
-      cartaoNumero({ nome: 'Ainda vai sair no mês', valor: K.reais(r.aPagar), barra: medidor(r.aPagar, r.pago + r.aPagar, 'lima'), conta: plural(r.nAPagar, 'gasto que ainda não venceu', 'gastos que ainda não venceram') }),
+      cartaoNumero({ nome: 'Ainda vai sair no mês', valor: K.reais(r.aPagar), barra: medidor(r.aPagar, r.pago + r.aPagar, 'azul'), conta: plural(r.nAPagar, 'gasto que ainda não venceu', 'gastos que ainda não venceram') }),
       cartaoNumero({ nome: 'Atrasado', valor: K.reais(r.atrasado), alerta: r.atrasado > 0, conta: r.nAtrasados ? plural(r.nAtrasados, 'gasto vencido sem pagamento', 'gastos vencidos sem pagamento') : 'Nada atrasado', extra: 'Soma todos os meses' }),
       cartaoNumero({ nome: 'Custo fixo por mês', valor: K.reais(r.fixoMensal), conta: plural(r.nFixos, 'gasto que se repete', 'gastos que se repetem'), extra: 'O anual entra dividido por 12' })),
     fixos.length > 0 && bloco('Gastos que se repetem', 'O painel lança sozinho, no dia certo.', tabela(['Gasto', 'Valor', 'Quando', 'Situação', 'Ações'], fixos.map((f) => h('tr', {},

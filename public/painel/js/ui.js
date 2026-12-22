@@ -108,8 +108,8 @@ export function rosca(partes, centro, legenda) {
 export function colunasDuplas(itens, rotulo) {
   const max = Math.max(1, ...itens.flatMap((i) => [i.entrou, i.saiu]));
   const barra = (v, cor, nome, i) => { const b = h('i', { class: `cor-${cor}`, ...comBalao([`${nome} ${reais(v)}`, rotulo(i)]) }); b.style.height = `${(v / max) * 140}px`; return b; };
-  return h('div', {}, h('div', { class: 'legenda-linha' }, h('span', {}, h('i', { class: 'cor-verde' }), 'Entrou'), h('span', {}, h('i', { class: 'cor-ocre' }), 'Saiu')),
-    h('div', { class: 'colunas' }, itens.map((i) => h('div', { class: 'coluna' }, h('div', { class: 'par' }, barra(i.entrou, 'verde', 'Entrou', i), barra(i.saiu, 'ocre', 'Saiu', i)), h('b', {}, rotulo(i)),
+  return h('div', {}, h('div', { class: 'legenda-linha' }, h('span', {}, h('i', { class: 'cor-verde' }), 'Entrou'), h('span', {}, h('i', { class: 'cor-azul' }), 'Saiu')),
+    h('div', { class: 'colunas' }, itens.map((i) => h('div', { class: 'coluna' }, h('div', { class: 'par' }, barra(i.entrou, 'verde', 'Entrou', i), barra(i.saiu, 'azul', 'Saiu', i)), h('b', {}, rotulo(i)),
       h('small', {}, i.entrou ? `+${reais(i.entrou)}` : '—'), h('small', {}, i.saiu ? `−${reais(i.saiu)}` : '—')))));
 }
 
