@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://xaalrvxixoucoacsowxv.supabase.co; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#04241a">
+  <title>Painel · Portus Tech</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="painel.css">
+</head>
+<body>
+  <div id="view-login" class="entrada" hidden>
+    <form id="login-form" class="cartao login">
+      <img src="logo.png" alt="" width="84">
+      <h1>Painel Portus Tech</h1>
+      <p class="dica">Entre com o mesmo e-mail e senha do BuscaSite.</p>
+      <label>E-mail <input name="email" type="email" autocomplete="username" required></label>
+      <label>Senha <input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="btn principal" type="submit">Entrar</button>
+      <p id="login-msg" class="msg" role="alert"></p>
+    </form>
+  </div>
+
+  <div id="view-app" class="app" hidden>
+    <aside class="lado">
+      <a class="marca" href="#/geral"><span class="selo"><img src="logo.png" alt=""></span><span>Portus Tech</span></a>
+      <nav id="nav" aria-label="Principal">
+        <a href="#/geral" data-rota="geral">Visão geral</a>
+        <a href="#/financas" data-rota="financas">Finanças</a>
+        <a href="#/clientes" data-rota="clientes">Clientes</a>
+        <a href="../" class="fora">BuscaSite</a>
+      </nav>
+      <div class="lado-pe"><span id="user-email"></span><button id="logout" type="button">Sair</button></div>
+    </aside>
+    <main id="tela" class="tela" tabindex="-1"></main>
+  </div>
+
+  <dialog id="janela" aria-labelledby="janela-titulo"></dialog>
+  <div id="dica-grafico" class="balao" hidden></div>
+  <div id="aviso" class="aviso" role="status" hidden></div>
+
+  <script src="../config.js"></script>
+  <script src="../vendor/supabase.js"></script>
+  <script type="module" src="painel.js"></script>
+</body>
+</html>
