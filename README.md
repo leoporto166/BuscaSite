@@ -11,7 +11,7 @@ Não existe servidor próprio e **nenhum segredo fica no código**.
 - **Leads:** filtros, status (novo, sem contato, contatado, respondeu, fechado, descartado), notas, link de WhatsApp, mensagem-modelo e exportação CSV.
 
 ## Painel do gestor (`/painel/`)
-Mostra o funil (chamados, respostas, recusas e fechados) e as finanças (clientes, cobranças e mensalidades), com o mesmo login.
+Mostra o funil (chamados, respostas, recusas e fechados), as finanças (clientes, cobranças e mensalidades) e os gastos da empresa, com o mesmo login.
 - **Banco:** rode `supabase/painel.sql` no SQL Editor, depois do `schema.sql`. Ele só acrescenta tabelas, com a mesma regra de acesso (cada usuário só vê o que é dele).
 - **Datas:** o histórico de status começa quando esse SQL é rodado. Contatos anteriores entram nos totais, mas sem data.
 - **Contas:** ficam em `public/painel/js/calculos.js` e na função `painel_funil`, com testes em `test/painel.test.js`.

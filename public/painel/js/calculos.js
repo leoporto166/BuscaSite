@@ -114,6 +114,24 @@ export const proximas = (cobrancas, hoje, dias = 30) => cobrancas
   .filter((c) => !c.pago_em && c.vencimento <= somaDias(hoje, dias))
   .sort((a, b) => a.vencimento.localeCompare(b.vencimento));
 
+// Tudo o que já entrou e já saiu, desde o primeiro lançamento. Só conta o que foi marcado como pago.
+export function totais(cobrancas, gastos) {
+  const entrou = cobrancas.filter((c) => c.pago_em); const saiu = gastos.filter((g) => g.pago_em);
+  const desde = [...entrou, ...saiu].map((x) => x.pago_em).sort()[0] || null;
+  return { ganho: soma(entrou), nGanho: entrou.length, gasto: soma(saiu), nGasto: saiu.length, sobra: soma(entrou) - soma(saiu), desde };
+}
+
+export function resumoGastos(gastos, fixos, hoje, mes = mesDe(hoje)) {
+  const abertos = gastos.filter((g) => !g.pago_em); const pagos = gastos.filter((g) => g.pago_em && mesDe(g.pago_em) === mes);
+  const aPagar = abertos.filter((g) => mesDe(g.vencimento) === mes && g.vencimento >= hoje); const atrasados = abertos.filter((g) => g.vencimento < hoje);
+  const ativos = fixos.filter((f) => f.ativo);
+  return {
+    pago: soma(pagos), nPagos: pagos.length, aPagar: soma(aPagar), nAPagar: aPagar.length, atrasado: soma(atrasados), nAtrasados: atrasados.length,
+    // O anual entra dividido por 12, para dar o custo real de um mês.
+    fixoMensal: Math.round(ativos.reduce((t, f) => t + centavos(f.valor) / (f.periodo === 'anual' ? 12 : 1), 0)), nFixos: ativos.length,
+  };
+}
+
 export function recebidoPorMes(cobrancas, mes, quantos = 6) {
   return Array.from({ length: quantos }, (_, i) => mesDe(somaMeses(`${mes}-01`, i - quantos + 1)))
     .map((m) => ({ mes: m, valor: soma(cobrancas.filter((c) => c.pago_em && mesDe(c.pago_em) === m)) }));

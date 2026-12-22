@@ -104,16 +104,17 @@ export function rosca(partes, centro, legenda) {
     s('text', { x: 80, y: 82, 'text-anchor': 'middle', class: 'rosca-n' }, centro), s('text', { x: 80, y: 100, 'text-anchor': 'middle' }, legenda));
 }
 
-export function colunas(itens, rotulo) {
-  const max = Math.max(1, ...itens.map((i) => i.valor));
-  return h('div', { class: 'colunas' }, itens.map((i) => {
-    const b = h('i', { class: 'cor-verde' }); b.style.height = `${(i.valor / max) * 130}px`;
-    return h('div', { class: 'coluna', ...comBalao([reais(i.valor), rotulo(i)]) }, h('span', { class: 'coluna-v' }, i.valor ? reais(i.valor).replace(/,00$/, '') : '—'), b, h('small', {}, rotulo(i)));
-  }));
+// Duas colunas por mês: o que entrou e o que saiu.
+export function colunasDuplas(itens, rotulo) {
+  const max = Math.max(1, ...itens.flatMap((i) => [i.entrou, i.saiu]));
+  const barra = (v, cor, nome, i) => { const b = h('i', { class: `cor-${cor}`, ...comBalao([`${nome} ${reais(v)}`, rotulo(i)]) }); b.style.height = `${(v / max) * 140}px`; return b; };
+  return h('div', {}, h('div', { class: 'legenda-linha' }, h('span', {}, h('i', { class: 'cor-verde' }), 'Entrou'), h('span', {}, h('i', { class: 'cor-ocre' }), 'Saiu')),
+    h('div', { class: 'colunas' }, itens.map((i) => h('div', { class: 'coluna' }, h('div', { class: 'par' }, barra(i.entrou, 'verde', 'Entrou', i), barra(i.saiu, 'ocre', 'Saiu', i)), h('b', {}, rotulo(i)),
+      h('small', {}, i.entrou ? `+${reais(i.entrou)}` : '—'), h('small', {}, i.saiu ? `−${reais(i.saiu)}` : '—')))));
 }
 
 // ---------- Janela ----------
-export function abrirJanela(titulo, corpo, { aoSalvar, salvar = 'Salvar', perigo = false, larga = false } = {}) {
+export function abrirJanela(titulo, corpo, { aoSalvar, salvar = 'Salvar', voltar = 'Cancelar', perigo = false, larga = false } = {}) {
   const d = $('#janela');
   const msg = h('p', { class: 'msg erro', role: 'alert' });
   const fechar = () => d.close();
@@ -125,7 +126,7 @@ export function abrirJanela(titulo, corpo, { aoSalvar, salvar = 'Salvar', perigo
   } },
   h('header', {}, h('h2', { id: 'janela-titulo' }, titulo), h('button', { type: 'button', class: 'fechar', 'aria-label': 'Fechar', onclick: fechar }, '×')),
   h('div', { class: 'janela-corpo' }, corpo, msg),
-  aoSalvar && h('footer', {}, h('button', { type: 'button', class: 'btn', onclick: fechar }, 'Cancelar'), h('button', { type: 'submit', class: `btn ${perigo ? 'perigo' : 'principal'}` }, salvar)));
+  aoSalvar && h('footer', {}, h('button', { type: 'button', class: 'btn', onclick: fechar }, voltar), h('button', { type: 'submit', class: `btn ${perigo ? 'perigo' : 'principal'}` }, salvar)));
   d.className = larga ? 'larga' : '';
   d.replaceChildren(form);
   if (!d.open) d.showModal();

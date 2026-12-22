@@ -43,6 +43,18 @@ test('parcelas somam o total e respeitam o fim do mês', () => {
   assert.equal(K.somaMeses('2026-12-15', 1), '2027-01-15');
 });
 
+test('ganho total, gasto total e sobra só contam o que foi pago', () => {
+  const t = K.totais([{ valor: 59.9, pago_em: '2025-03-10' }, { valor: 990, pago_em: '2026-12-01' }, { valor: 500, pago_em: null }], [{ valor: 40, pago_em: '2024-12-14' }, { valor: 9, pago_em: null }]);
+  assert.deepEqual(t, { ganho: 104990, nGanho: 2, gasto: 4000, nGasto: 1, sobra: 100990, desde: '2024-12-14' });
+  assert.equal(K.totais([], []).ganho, 0);
+});
+
+test('gastos do mês e custo fixo com o anual dividido por 12', () => {
+  const g = [{ valor: 100, vencimento: '2026-12-05', pago_em: '2026-12-05' }, { valor: 20, vencimento: '2026-12-30', pago_em: null }, { valor: 7, vencimento: '2026-11-30', pago_em: null }];
+  const r = K.resumoGastos(g, [{ ativo: true, periodo: 'mensal', valor: 100 }, { ativo: true, periodo: 'anual', valor: 40 }, { ativo: false, periodo: 'mensal', valor: 5 }], '2026-12-22');
+  assert.equal(r.pago, 10000); assert.equal(r.aPagar, 2000); assert.equal(r.atrasado, 700); assert.equal(r.fixoMensal, 10333); assert.equal(r.nFixos, 2);
+});
+
 test('finanças do mês', () => {
   const hoje = '2026-12-22';
   const cob = [

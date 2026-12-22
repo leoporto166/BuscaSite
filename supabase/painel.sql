@@ -150,11 +150,71 @@ begin
   return criadas;
 end $$;
 
+-- Quando a mensalidade foi cancelada (só para mostrar no painel).
+alter table public.clientes add column if not exists cancelado_em date;
+
+-- ---------- Gastos da empresa ----------
+
+-- Gasto que se repete todo mês ou todo ano, sempre no dia da data de início.
+create table if not exists public.gastos_fixos (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  descricao  text not null check (char_length(descricao) between 1 and 160),
+  categoria  text not null default 'outro' check (char_length(categoria) between 1 and 40),
+  valor      numeric(10, 2) not null check (valor > 0),
+  periodo    text not null default 'mensal' check (periodo in ('mensal', 'anual')),
+  inicio     date not null,
+  ativo      boolean not null default true,
+  criado_em  timestamptz not null default now(),
+  constraint gastos_fixos_id_user_key unique (id, user_id)
+);
+create index if not exists idx_gastos_fixos_user on public.gastos_fixos (user_id);
+
+-- Cada gasto, avulso ou criado a partir de um fixo. Sem pago_em = ainda não foi pago.
+create table if not exists public.gastos (
+  id          bigint generated always as identity primary key,
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  fixo_id     bigint,
+  descricao   text not null check (char_length(descricao) between 1 and 160),
+  categoria   text not null default 'outro' check (char_length(categoria) between 1 and 40),
+  valor       numeric(10, 2) not null check (valor > 0),
+  vencimento  date not null,
+  pago_em     date,
+  competencia date, -- mês do gasto fixo (sempre dia 1); vazio nos avulsos
+  cancelada   boolean not null default false, -- excluído: fica marcado para não ser criado de novo
+  criado_em   timestamptz not null default now(),
+  -- Apagar o gasto fixo não apaga o que já foi pago.
+  constraint gastos_fixo_fk foreign key (fixo_id, user_id) references public.gastos_fixos (id, user_id) on delete set null (fixo_id),
+  constraint gastos_competencia_key unique (fixo_id, competencia)
+);
+create index if not exists idx_gastos_user_venc on public.gastos (user_id, vencimento);
+
+-- Lança os gastos fixos que faltam, até 31 dias à frente. Não repete.
+create or replace function public.painel_gerar_gastos() returns integer
+language plpgsql security invoker set search_path = '' as $$
+declare
+  hoje date := (now() at time zone 'America/Sao_Paulo')::date;
+  criados integer;
+begin
+  insert into public.gastos (user_id, fixo_id, descricao, categoria, valor, vencimento, competencia)
+  select f.user_id, f.id, f.descricao, f.categoria, f.valor, v.dia, date_trunc('month', v.dia::timestamp)::date
+  from public.gastos_fixos f
+  cross join lateral generate_series(0, (extract(year from age(hoje + 31, f.inicio)) * 12 + extract(month from age(hoje + 31, f.inicio)))::int + 1,
+    case f.periodo when 'anual' then 12 else 1 end) k
+  cross join lateral (select (f.inicio + make_interval(months => k))::date as dia) v
+  where f.ativo and f.user_id = (select auth.uid()) and v.dia <= hoje + 31
+  on conflict (fixo_id, competencia) do nothing;
+  get diagnostics criados = row_count;
+  return criados;
+end $$;
+
 -- ---------- Segurança: cada usuário só enxerga as próprias linhas; visitante sem login não acessa nada ----------
 
 alter table public.lead_eventos enable row level security;
 alter table public.clientes enable row level security;
 alter table public.cobrancas enable row level security;
+alter table public.gastos_fixos enable row level security;
+alter table public.gastos enable row level security;
 
 drop policy if exists "eventos do dono" on public.lead_eventos;
 create policy "eventos do dono" on public.lead_eventos
@@ -166,12 +226,19 @@ drop policy if exists "cobrancas do dono" on public.cobrancas;
 create policy "cobrancas do dono" on public.cobrancas
   for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
-revoke all on public.lead_eventos, public.clientes, public.cobrancas from anon, authenticated;
-grant select on public.lead_eventos to authenticated; -- só o gatilho escreve no histórico
-grant select, insert, update, delete on public.clientes, public.cobrancas to authenticated;
-grant all on public.lead_eventos, public.clientes, public.cobrancas to service_role;
+drop policy if exists "gastos fixos do dono" on public.gastos_fixos;
+create policy "gastos fixos do dono" on public.gastos_fixos
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+drop policy if exists "gastos do dono" on public.gastos;
+create policy "gastos do dono" on public.gastos
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
-revoke all on function public.painel_funil(), public.painel_gerar_mensalidades() from public, anon;
-grant execute on function public.painel_funil(), public.painel_gerar_mensalidades() to authenticated;
+revoke all on public.lead_eventos, public.clientes, public.cobrancas, public.gastos_fixos, public.gastos from anon, authenticated;
+grant select on public.lead_eventos to authenticated; -- só o gatilho escreve no histórico
+grant select, insert, update, delete on public.clientes, public.cobrancas, public.gastos_fixos, public.gastos to authenticated;
+grant all on public.lead_eventos, public.clientes, public.cobrancas, public.gastos_fixos, public.gastos to service_role;
+
+revoke all on function public.painel_funil(), public.painel_gerar_mensalidades(), public.painel_gerar_gastos() from public, anon;
+grant execute on function public.painel_funil(), public.painel_gerar_mensalidades(), public.painel_gerar_gastos() to authenticated;
 
 commit;
